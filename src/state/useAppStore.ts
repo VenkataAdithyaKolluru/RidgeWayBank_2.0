@@ -38,6 +38,7 @@ import { cardPlatformVault } from '../services/cardPlatform';
 import { tracingService } from '../services/tracing';
 import { evaluateDualClocks } from '../domain/deadlines';
 import { transitionDispute, getMissingEvidence } from '../domain/stateMachine';
+import { canTransitionState } from '../domain/permissions';
 import { suggestReasonCodeForDispute } from '../domain/reasonCodes';
 import { exportNetworkBatch } from '../services/batchExporter';
 import { cardPlatformRateLimiter } from '../services/rateLimiter';
@@ -435,6 +436,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     const target = state.disputes.find((d) => d.id === disputeId);
     if (!target) throw new Error(`Dispute ${disputeId} not found`);
     const actor = state.currentUser ?? DEMO_ACCOUNTS[3]!;
+    const auth = canTransitionState(actor.role, toState);
+    if (!auth.allowed) {
+      throw new Error(auth.error);
+    }
     const transitioned = transitionDispute({
       dispute: target,
       toState,

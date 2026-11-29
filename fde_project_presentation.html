@@ -1,0 +1,1580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ridgeway Bank Card Disputes Command Center — FDE Presentation</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-subtle: #64748b;
+      --navy: #0f172a;
+      --primary: #1e3a8a;
+      --primary-light: #eff6ff;
+      --primary-border: #bfdbfe;
+      --emerald: #059669;
+      --emerald-bg: #ecfdf5;
+      --emerald-border: #a7f3d0;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --amber-border: #fde68a;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --red-border: #fecaca;
+      --indigo: #4f46e5;
+      --indigo-bg: #eef2ff;
+      --indigo-border: #c7d2fe;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* Top Chrome */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 220px;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--primary);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.03em;
+    }
+    .brand-title { font-size: 13px; font-weight: 700; color: var(--text); }
+    .brand-sub { font-size: 11px; color: var(--text-subtle); }
+
+    .slide-index {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .index-pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .index-pill:hover { border-color: var(--primary-border); color: var(--primary); background: var(--primary-light); }
+    .index-pill.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background: var(--surface-alt); border-color: #94a3b8; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: #1e40af; }
+    .btn-sm { padding: 4px 9px; font-size: 11px; }
+
+    .slide-counter {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 0 6px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 3px;
+      background: #e2e8f0;
+      position: sticky;
+      top: 57px;
+      z-index: 39;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--indigo));
+      transition: width 0.25s ease;
+      width: 10%;
+    }
+
+    /* Deck Stage */
+    .deck {
+      max-width: 1320px;
+      margin: 20px auto 40px;
+      padding: 0 20px;
+    }
+    .slide {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow-md);
+      padding: 28px 32px;
+      min-height: 680px;
+      animation: fadeSlide 0.22s ease-out;
+    }
+    .slide.active { display: block; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .kicker {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+    .slide-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--navy);
+    }
+    .slide-lead {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--text-muted);
+      max-width: 820px;
+    }
+
+    /* Layout Helpers */
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .grid-12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; }
+    .col-7 { grid-column: span 7; }
+    .col-5 { grid-column: span 5; }
+    .col-8 { grid-column: span 8; }
+    .col-4 { grid-column: span 4; }
+    @media (max-width: 980px) {
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .col-7, .col-5, .col-8, .col-4 { grid-column: span 12; }
+      .slide { padding: 20px; }
+    }
+
+    /* Cards & Badges */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-muted { background: var(--surface-alt); }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .kpi-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      background: var(--surface-alt);
+    }
+    .kpi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-subtle); }
+    .kpi-val { font-size: 26px; font-weight: 800; color: var(--navy); margin: 4px 0; }
+    .kpi-sub { font-size: 12px; color: var(--text-muted); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .badge-fact { background: var(--primary-light); color: var(--primary); border-color: var(--primary-border); }
+    .badge-synth { background: var(--amber-bg); color: #92400e; border-color: var(--amber-border); }
+    .badge-measured { background: var(--emerald-bg); color: #065f46; border-color: var(--emerald-border); }
+    .badge-future { background: var(--indigo-bg); color: #3730a3; border-color: var(--indigo-border); }
+    .badge-risk { background: var(--red-bg); color: #991b1b; border-color: var(--red-border); }
+    .badge-neutral { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+
+    /* Expandable Details */
+    details.panel {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-alt);
+      padding: 10px 14px;
+      margin-top: 10px;
+    }
+    details.panel summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details.panel summary::after { content: "+ Expand"; font-size: 11px; color: var(--text-subtle); }
+    details.panel[open] summary::after { content: "− Collapse"; }
+    details.panel .panel-body { margin-top: 10px; font-size: 12.5px; color: var(--text-muted); }
+
+    /* Tooltip */
+    .tip {
+      border-bottom: 1px dashed var(--primary);
+      color: var(--primary);
+      cursor: help;
+      position: relative;
+      font-weight: 600;
+    }
+    .tip:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 6px);
+      width: 240px;
+      background: var(--navy);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1.4;
+      padding: 8px 10px;
+      border-radius: 8px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+      z-index: 60;
+      pointer-events: none;
+    }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-subtle); background: var(--surface-alt); }
+    tr.row-highlight { background: #eff6ff; }
+
+    /* Filter Chips & Tabs */
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .chip {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .chip.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    /* OST Canvas */
+    .ost-viewport {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f8fafc;
+      height: 410px;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+    }
+    .ost-viewport:active { cursor: grabbing; }
+    .ost-stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+    }
+
+    /* Architecture & Interactive SVG */
+    .arch-box { cursor: pointer; transition: opacity 0.15s; }
+    .arch-box:hover rect { stroke-width: 2.5; }
+    .arch-box.selected rect { stroke: #1e3a8a; stroke-width: 3; }
+
+    /* Form Controls */
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+    input[type="number"], select {
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 4px 7px;
+      font-size: 12px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    ul.tight { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--text-muted); }
+    ul.tight li { margin-bottom: 4px; }
+
+    /* Print */
+    @media print {
+      .topbar, .progress-track, .no-print { display: none !important; }
+      body { background: #fff; }
+      .deck { max-width: none; margin: 0; padding: 0; }
+      .slide {
+        display: block !important;
+        box-shadow: none;
+        border: 1px solid #cbd5e1;
+        margin-bottom: 24px;
+        page-break-after: always;
+        min-height: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="brand-mark">RW</div>
+      <div>
+        <div class="brand-title">Ridgeway Bank — Card Disputes Command Center</div>
+        <div class="brand-sub">FDE Case Study &amp; Executive Architecture Review</div>
+      </div>
+    </div>
+
+    <nav class="slide-index" id="slideIndex" aria-label="Slide navigation"></nav>
+
+    <div class="nav-controls">
+      <button class="btn" id="prevBtn" type="button">← Prev</button>
+      <span class="slide-counter tabular" id="slideCounter">01 / 10</span>
+      <button class="btn btn-primary" id="nextBtn" type="button">Next →</button>
+      <button class="btn" id="fullscreenBtn" type="button" title="Toggle Fullscreen (F)">Fullscreen</button>
+      <button class="btn" id="printBtn" type="button" title="Print / Export PDF">Print</button>
+    </div>
+  </header>
+  <div class="progress-track no-print"><div class="progress-fill" id="progressFill"></div></div>
+
+  <main class="deck" id="deck">
+
+    <!-- SLIDE 1: PROBLEM -->
+    <section class="slide active" data-title="Problem">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Slide 01 · Problem Discovery</div>
+          <h1 class="slide-title">Manual Card Dispute Triage Is Leaking ₹19 Cr/Yr &amp; Escalating RBI Exposure</h1>
+          <p class="slide-lead">
+            Across <strong>52,000 card disputes/month</strong> (Visa, Mastercard, RuPay, Amex), fragmented email/branch intake, manual reason-code lookup, and untracked statutory deadlines cause preventable write-offs, poor customer clarity, and surging Ombudsman complaints.
+          </p>
+        </div>
+        <span class="badge badge-fact">Case Brief Baseline</span>
+      </div>
+
+      <div class="grid-4" style="margin-bottom:18px;">
+        <div class="kpi-card" style="border-left:4px solid var(--red);">
+          <div class="kpi-label">Missed Network Deadlines</div>
+          <div class="kpi-val tabular">9% · ₹19 Cr</div>
+          <div class="kpi-sub">Annual write-offs from missing the <span class="tip" data-tip="Daily card network filing cut-off at 17:00 IST. Disputes not queued and exported in time become unrecoverable write-offs.">17:00 IST cut-off</span>.</div>
+        </div>
+        <div class="kpi-card" style="border-left:4px solid var(--amber);">
+          <div class="kpi-label">Wrong Reason Codes</div>
+          <div class="kpi-val tabular">22% Loss</div>
+          <div class="kpi-sub">Representment losses from misclassified reason codes (~78% human baseline).</div>
+        </div>
+        <div class="kpi-card" style="border-left:4px solid var(--primary);">
+          <div class="kpi-label">Unrecognised Descriptors</div>
+          <div class="kpi-val tabular">31% Volume</div>
+          <div class="kpi-sub">Disputes triggered solely because customers don't recognise raw billing strings.</div>
+        </div>
+        <div class="kpi-card" style="border-left:4px solid var(--indigo);">
+          <div class="kpi-label">RBI Ombudsman Surge</div>
+          <div class="kpi-val tabular">~1,900 / qtr</div>
+          <div class="kpi-sub">Up <strong>+40%/yr</strong>; median resolution <strong>34 days</strong> &amp; <strong>3.4 touches</strong>.</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="card-title">Root Causes &amp; Operational Bottlenecks</h3>
+          <ul class="tight">
+            <li><strong>No Unified Cut-off Engine:</strong> Analysts track Visa/MC/RuPay/Amex filing windows manually; no automated 72h Amber / 24h Red escalation before 17:00 IST.</li>
+            <li><strong>40% Incomplete Email Intake:</strong> Unstructured complaint emails arrive missing mandatory receipts/proofs, stalling cases in back-and-forth queues.</li>
+            <li><strong>Zero Pre-Intake Merchant Clarity:</strong> Raw descriptors (e.g., <code>BNDL TECH PVT LTD BLR</code>) lack trading name, city, and auth method (<code>3DS</code>, <code>Chip &amp; PIN</code>, <code>UPI on credit</code>).</li>
+            <li><strong>Blind Statutory Clocks:</strong> RBI <span class="tip" data-tip="Reserve Bank of India statutory customer protection clock: T+10 working days for shadow provisional credit reversal and T+90 days for final resolution.">T+10 shadow reversal</span> &amp; T+90 final resolution are not coupled to network clocks.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3 class="card-title">Why Current Tools Fail &amp; Why Action Is Urgent</h3>
+          <ul class="tight">
+            <li><strong>Regulatory Risk:</strong> +40% YoY Ombudsman complaints expose Ridgeway Bank to statutory penalties and mandatory zero-liability compensation.</li>
+            <li><strong>Customer Trust Erosion:</strong> 34-day median resolution and opaque provisional-credit status drive repeat branch &amp; support contacts.</li>
+            <li><strong>Strict Compliance Guardrails Required:</strong> Freeform customer AI chat is prohibited (2025 Conduct Policy), PCI DSS forbids raw PAN exposure to LLMs, and every AI-assisted decision requires <span class="tip" data-tip="Four-eyes control enforced in service layer: preparedByUserId must never equal approvedByUserId.">maker-checker</span> human confirmation.</li>
+          </ul>
+          <details class="panel">
+            <summary>FDE Framing: Core Problem Statement</summary>
+            <div class="panel-body">
+              How might Ridgeway Bank eliminate missed-deadline write-offs, lift representment accuracy, and deflect unrecognised-merchant disputes across 52,000 monthly cases—while enforcing PCI DSS, 2025 Conduct Policy, and deterministic human accountability?
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: EVIDENCE -->
+    <section class="slide" data-title="Evidence">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Slide 02 · Evidence-Driven Discovery</div>
+          <h1 class="slide-title">Separating Case-Brief Facts, Synthetic Assumptions &amp; Verified Prototype Telemetry</h1>
+          <p class="slide-lead">
+            Every metric in this engagement is tagged by epistemic origin so leadership can distinguish contractual baselines from synthetic simulation and verified code execution.
+          </p>
+        </div>
+        <div class="chip-row" id="evidenceFilter" style="margin:0;">
+          <button class="chip active" data-ev="ALL" type="button">All Evidence</button>
+          <button class="chip" data-ev="FACT" type="button">Case-Brief Facts</button>
+          <button class="chip" data-ev="SYNTH" type="button">Synthetic / Assumptions</button>
+          <button class="chip" data-ev="MEASURED" type="button">Measured Prototype</button>
+        </div>
+      </div>
+
+      <div class="grid-12">
+        <div class="col-7 card">
+          <h3 class="card-title">Dispute Friction &amp; Loss Drivers (Interactive Breakdown)</h3>
+          <div id="evidenceChart"></div>
+          <p style="font-size:11.5px; color:var(--text-subtle); margin:10px 0 0;">
+            * Case-brief metrics reflect Ridgeway Bank baseline problem statement. Prototype metrics reflect Vitest suite &amp; seeded 60-case backtest execution.
+          </p>
+        </div>
+        <div class="col-5 card card-muted">
+          <h3 class="card-title">Verified Evidence Register</h3>
+          <div id="evidenceList" style="display:flex; flex-direction:column; gap:8px; max-height:430px; overflow:auto;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: STAKEHOLDERS -->
+    <section class="slide" data-title="Stakeholders">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Slide 03 · Stakeholder Alignment</div>
+          <h1 class="slide-title">Enterprise Stakeholders vs. Implemented Application Roles</h1>
+          <p class="slide-lead">
+            Distinguishing broader business &amp; governance sponsors from the <strong>8 RBAC-enforced roles</strong> implemented in <code>src/domain/types.ts</code> and <code>src/App.tsx</code>. Click any stakeholder to inspect authority and value.
+          </p>
+        </div>
+        <div class="chip-row" id="stakeholderFilter" style="margin:0;">
+          <button class="chip active" data-st="ALL" type="button">All (12)</button>
+          <button class="chip" data-st="BUSINESS" type="button">Business &amp; External (4)</button>
+          <button class="chip" data-st="APP" type="button">Implemented App Roles (8)</button>
+        </div>
+      </div>
+
+      <div class="grid-12">
+        <div class="col-7">
+          <div id="stakeholderGrid" class="grid-2" style="gap:10px;"></div>
+        </div>
+        <div class="col-5 card card-muted" id="stakeholderDetail"></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: OPPORTUNITY SOLUTION TREE -->
+    <section class="slide" data-title="OST">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Slide 04 · Solution Discovery</div>
+          <h1 class="slide-title">Opportunity Solution Tree (OST): From Business Outcome to First Slice</h1>
+          <p class="slide-lead">
+            Hierarchical decision tree linking Ridgeway's desired outcome to 3 primary opportunities, 6 candidate solutions, and validation experiments. <strong>Drag to pan, scroll/buttons to zoom, click nodes to inspect or toggle branches.</strong>
+          </p>
+        </div>
+        <div class="nav-controls no-print">
+          <button class="btn btn-sm" id="ostZoomOut" type="button">− Zoom</button>
+          <button class="btn btn-sm" id="ostZoomIn" type="button">+ Zoom</button>
+          <button class="btn btn-sm" id="ostExpandAll" type="button">Expand All</button>
+          <button class="btn btn-sm" id="ostReset" type="button">Reset View</button>
+        </div>
+      </div>
+
+      <div class="grid-12">
+        <div class="col-8">
+          <div class="ost-viewport" id="ostViewport">
+            <div class="ost-stage" id="ostStage"></div>
+          </div>
+          <div style="display:flex; gap:12px; margin-top:10px; flex-wrap:wrap; font-size:11.5px;">
+            <span><span class="badge badge-measured">Selected (First Slice)</span></span>
+            <span><span class="badge badge-synth">Deferred (Later Slice / Prod)</span></span>
+            <span><span class="badge badge-risk">Rejected (Policy / Risk)</span></span>
+          </div>
+        </div>
+        <div class="col-4 card card-muted" id="ostDetail"></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: ICE PRIORITIZATION & FIRST SLICE -->
+    <section class="slide" data-title="ICE & First Slice">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Slide 05 · Prioritization &amp; Scoping</div>
+          <h1 class="slide-title">Interactive ICE Prioritization Matrix &amp; First-Slice Definition</h1>
+          <p class="slide-lead">
+            Adjust <strong>Impact</strong>, <strong>Confidence</strong>, and <strong>Ease</strong> (1–10) to test sensitivity. Scores recalculate as <code>Impact × Confidence × Ease</code> and re-rank dynamically.
+          </p>
+        </div>
+        <button class="btn btn-sm" id="iceResetBtn" type="button">Reset Baseline Scores</button>
+      </div>
+
+      <div class="grid-12">
+        <div class="col-7 card" style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Candidate Solution</th>
+                <th style="width:90px;">Impact</th>
+                <th style="width:90px;">Confidence</th>
+                <th style="width:90px;">Ease</th>
+                <th>ICE Score</th>
+                <th>Decision</th>
+              </tr>
+            </thead>
+            <tbody id="iceTableBody"></tbody>
+          </table>
+          <div id="iceJustification" style="margin-top:12px; font-size:12.5px; color:var(--text-muted);"></div>
+        </div>
+
+        <div class="col-5 card card-muted">
+          <h3 class="card-title">Selected First Slice: End-to-End Triage &amp; Deadline Core</h3>
+          <p style="font-size:12.5px; color:var(--text-muted); margin-top:0;">
+            Rather than building isolated AI widgets, the First Slice delivers a complete vertical workflow from intake/deflection through filing:
+          </p>
+          <ul class="tight">
+            <li><strong>Included:</strong> Customer Merchant Clarity Gate (<code>DEFLECTED_BY_MERCHANT_CLARITY</code>), Branch Email Queue + Guardrail PCI/Injection Filter, Reason-Code &amp; Evidence Agent + 60-Case Backtest, Deterministic 17:00 IST Cut-off &amp; RBI Dual-Clock Engine, Maker-Checker Provisional Credit, Daily Network Batch CSV Exporter.</li>
+            <li><strong>Excluded / Deferred:</strong> Direct Card Network SFTP/REST APIs, Core Banking Ledger postings, Live Fraud Case Management (<code>FRAUD_HANDOFF</code> is read-only), Freeform Customer AI Chat (rejected per 2025 Conduct Policy).</li>
+            <li><strong>Subsequent Slices:</strong> Shadow Pilot telemetry hookup, real Bank LLM endpoint &amp; KMS Vault, live Ombudsman &amp; CRM integration.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: ARCHITECTURE -->
+    <section class="slide" data-title="Architecture">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Slide 06 · Technical Architecture</div>
+          <h1 class="slide-title">Implemented System Architecture, AI Gateway &amp; Guardrail Topology</h1>
+          <p class="slide-lead">
+            Click any component to inspect its exact implementation file, responsibilities, and whether it is <strong>Implemented</strong>, <strong>Simulated</strong>, or a <strong>Proposed Production</strong> target.
+          </p>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <span class="badge badge-measured">Implemented</span>
+          <span class="badge badge-synth">Simulated Adapter</span>
+          <span class="badge badge-future">Proposed Production</span>
+        </div>
+      </div>
+
+      <div class="grid-12">
+        <div class="col-8 card" style="padding:12px; background:#f8fafc;">
+          <svg id="archSvg" viewBox="0 0 820 430" width="100%" style="display:block; max-height:430px;">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+              </marker>
+            </defs>
+
+            <!-- Connectors -->
+            <line x1="170" y1="75" x2="225" y2="75" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="395" y1="75" x2="450" y2="75" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="535" y1="120" x2="535" y2="170" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="310" y1="120" x2="310" y2="170" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="395" y1="215" x2="450" y2="215" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="620" y1="215" x2="665" y2="215" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="310" y1="260" x2="310" y2="315" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="535" y1="260" x2="535" y2="315" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)" />
+
+            <!-- Nodes -->
+            <g class="arch-box selected" data-arch="ui">
+              <rect x="20" y="30" width="150" height="90" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.8" />
+              <text x="32" y="54" font-size="12" font-weight="700" fill="#065f46">React SPA &amp; RBAC</text>
+              <text x="32" y="72" font-size="10" fill="#334155">8 Roles · 12 Routes</text>
+              <text x="32" y="88" font-size="10" fill="#334155">Human Confirm UI</text>
+              <text x="32" y="106" font-size="9" font-weight="700" fill="#059669">IMPLEMENTED</text>
+            </g>
+
+            <g class="arch-box" data-arch="domain">
+              <rect x="225" y="30" width="170" height="90" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.8" />
+              <text x="237" y="54" font-size="12" font-weight="700" fill="#065f46">Workflow &amp; SLA Engine</text>
+              <text x="237" y="72" font-size="10" fill="#334155">16 States · Maker-Checker</text>
+              <text x="237" y="88" font-size="10" fill="#334155">17:00 IST + RBI Clocks</text>
+              <text x="237" y="106" font-size="9" font-weight="700" fill="#059669">IMPLEMENTED</text>
+            </g>
+
+            <g class="arch-box" data-arch="gateway">
+              <rect x="450" y="30" width="170" height="90" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.8" />
+              <text x="462" y="54" font-size="12" font-weight="700" fill="#065f46">BankAIGateway</text>
+              <text x="462" y="72" font-size="10" fill="#334155">PCI Guardrail + Injection</text>
+              <text x="462" y="88" font-size="10" fill="#334155">Tool Allowlist + Critic</text>
+              <text x="462" y="106" font-size="9" font-weight="700" fill="#059669">IMPLEMENTED</text>
+            </g>
+
+            <g class="arch-box" data-arch="agents">
+              <rect x="225" y="170" width="170" height="90" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" />
+              <text x="237" y="194" font-size="12" font-weight="700" fill="#92400e">Agent Orchestrator</text>
+              <text x="237" y="212" font-size="10" fill="#334155">3 Deterministic + 5 LLM</text>
+              <text x="237" y="228" font-size="10" fill="#334155">WAITING_FOR_HUMAN</text>
+              <text x="237" y="246" font-size="9" font-weight="700" fill="#d97706">SIMULATED LLM ADAPTER</text>
+            </g>
+
+            <g class="arch-box" data-arch="vault">
+              <rect x="450" y="170" width="170" height="90" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.8" />
+              <text x="462" y="194" font-size="12" font-weight="700" fill="#92400e">Vault &amp; Rate Limiter</text>
+              <text x="462" y="212" font-size="10" fill="#334155">tok_ PAN Masking</text>
+              <text x="462" y="228" font-size="10" fill="#334155">10 req/s + Warehouse Split</text>
+              <text x="462" y="246" font-size="9" font-weight="700" fill="#d97706">SIMULATED PLATFORM</text>
+            </g>
+
+            <g class="arch-box" data-arch="cloudrun">
+              <rect x="665" y="170" width="135" height="90" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.8" />
+              <text x="677" y="194" font-size="12" font-weight="700" fill="#065f46">GCP Cloud Run</text>
+              <text x="677" y="212" font-size="10" fill="#334155">GitHub Actions CI</text>
+              <text x="677" y="228" font-size="10" fill="#334155">Nginx SPA :8080</text>
+              <text x="677" y="246" font-size="9" font-weight="700" fill="#059669">DEPLOYED LIVE</text>
+            </g>
+
+            <g class="arch-box" data-arch="observability">
+              <rect x="225" y="315" width="170" height="85" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="1.8" />
+              <text x="237" y="339" font-size="12" font-weight="700" fill="#065f46">Tracing &amp; Cost Engine</text>
+              <text x="237" y="357" font-size="10" fill="#334155">Span Logs + Fallback</text>
+              <text x="237" y="373" font-size="10" fill="#334155">52k/mo Cost Projection</text>
+              <text x="237" y="389" font-size="9" font-weight="700" fill="#059669">IMPLEMENTED</text>
+            </g>
+
+            <g class="arch-box" data-arch="prod">
+              <rect x="450" y="315" width="350" height="85" rx="10" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.8" stroke-dasharray="5,3" />
+              <text x="465" y="339" font-size="12" font-weight="700" fill="#3730a3">Target Enterprise Integrations (Next Phase)</text>
+              <text x="465" y="357" font-size="10" fill="#334155">Card Network SFTP/APIs · Core Ledger PC Posting · KMS Token Vault</text>
+              <text x="465" y="373" font-size="10" fill="#334155">Enterprise SSO (OIDC) · Live Fraud Case Management · Postgres Audit Store</text>
+              <text x="465" y="389" font-size="9" font-weight="700" fill="#4f46e5">PROPOSED PRODUCTION</text>
+            </g>
+          </svg>
+        </div>
+        <div class="col-4 card card-muted" id="archDetail"></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: PROTOTYPE WALKTHROUGH -->
+    <section class="slide" data-title="Prototype">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Slide 07 · Working Prototype</div>
+          <h1 class="slide-title">Interactive Walkthrough: End-to-End Dispute Lifecycle &amp; Verified Proof</h1>
+          <p class="slide-lead">
+            Explore the actual implemented screens, role permissions, AI agent outputs, and human approval gates. Verified by <strong>9 Vitest suites (18/18 tests passing)</strong> and deployed live on GCP Cloud Run.
+          </p>
+        </div>
+        <span class="badge badge-measured">18/18 Vitest Passing · Live Cloud Run</span>
+      </div>
+
+      <div class="chip-row" id="protoStageTabs"></div>
+
+      <div class="grid-12">
+        <div class="col-7 card" id="protoMain"></div>
+        <div class="col-5 card card-muted" id="protoSide"></div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: PRODUCTION PATH -->
+    <section class="slide" data-title="Production Path">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Slide 08 · Enterprise Roadmap</div>
+          <h1 class="slide-title">Phased Path from Deterministic Prototype to Enterprise Production</h1>
+          <p class="slide-lead">
+            Click each phase to inspect objectives, dependencies, security controls, and exit criteria. Explicitly separates what is verified today from future enterprise integrations.
+          </p>
+        </div>
+        <div class="chip-row" id="roadmapStatusFilter" style="margin:0;">
+          <button class="chip active" data-rm="0" type="button">Phase 0: Prototype (Now)</button>
+          <button class="chip" data-rm="1" type="button">Phase 1: Shadow Pilot</button>
+          <button class="chip" data-rm="2" type="button">Phase 2: Integrations &amp; Sec</button>
+          <button class="chip" data-rm="3" type="button">Phase 3: Full Production</button>
+        </div>
+      </div>
+
+      <div id="roadmapDetail"></div>
+    </section>
+
+    <!-- SLIDE 9: VALUE & ROI -->
+    <section class="slide" data-title="Value & ROI">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Slide 09 · Business Value</div>
+          <h1 class="slide-title">Projected Business Value &amp; Sensitivity Calculator</h1>
+          <p class="slide-lead">
+            Compare case-brief baselines against adjustable operational scenarios. <strong>All financial savings below are scenario projections, not yet realized production savings.</strong>
+          </p>
+        </div>
+        <div class="chip-row" id="roiPresets" style="margin:0;">
+          <button class="chip" data-preset="conservative" type="button">Conservative</button>
+          <button class="chip active" data-preset="expected" type="button">Expected</button>
+          <button class="chip" data-preset="optimistic" type="button">Optimistic</button>
+          <button class="btn btn-sm" id="roiResetBtn" type="button">Reset</button>
+        </div>
+      </div>
+
+      <div class="grid-12">
+        <div class="col-5 card card-muted">
+          <h3 class="card-title">Adjustable Business Assumptions</h3>
+          <div id="roiSliders" style="display:flex; flex-direction:column; gap:10px; font-size:12px;"></div>
+          <details class="panel">
+            <summary>Calculation Formulas</summary>
+            <div class="panel-body">
+              <ul class="tight">
+                <li><strong>Write-off Avoided:</strong> <code>₹19 Cr × (Deadline Reduction %)</code></li>
+                <li><strong>Representment Recovery:</strong> <code>₹12 Cr est. loss pool × (Win-Rate Lift %)</code></li>
+                <li><strong>Deflection &amp; Touch Savings:</strong> <code>Annual Disputes × (Deflected % × ₹240 + Remaining × Touch Saved % × ₹180)</code></li>
+                <li><strong>Annual AI Compute Cost:</strong> <code>Monthly Disputes × 12 × AI Cost/Dispute (₹)</code></li>
+              </ul>
+            </div>
+          </details>
+        </div>
+
+        <div class="col-7" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="grid-3" id="roiKpis"></div>
+          <div class="card">
+            <h3 class="card-title">Before vs. Projected After (Operational &amp; Financial)</h3>
+            <div id="roiChart"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: EXECUTIVE ASK -->
+    <section class="slide" data-title="Executive Ask">
+      <div class="slide-header">
+        <div>
+          <div class="kicker">Slide 10 · Decision &amp; Next Steps</div>
+          <h1 class="slide-title">Executive Ask: Approve an 8-Week Controlled Shadow Pilot</h1>
+          <p class="slide-lead">
+            With the core workflow, guardrails, maker-checker controls, and Cloud Run deployment verified, we request sponsor sign-off to validate real-world accuracy on 10% of live dispute volume.
+          </p>
+        </div>
+        <span class="badge badge-fact">Decision Required</span>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="card" style="border-top:4px solid var(--primary);">
+          <h3 class="card-title">1. The Decision Requested</h3>
+          <ul class="tight">
+            <li><strong>Approve 8-Week Shadow Pilot:</strong> Run Command Center in parallel on <strong>10% of incoming Visa &amp; RuPay disputes</strong> (~5,200 cases/month) with zero autonomous customer messaging or ledger writes.</li>
+            <li><strong>Authorize Integration Access:</strong> Read-only card authorization feed (respecting 10 req/s cap), historical warehouse snapshot, network rule table sign-off, and sandbox SFTP batch drop.</li>
+            <li><strong>Assign Pilot Champions:</strong> 2 Dispute Analysts, 1 Operations Supervisor, 1 Compliance Reviewer, and 1 InfoSec Lead.</li>
+          </ul>
+        </div>
+        <div class="card" style="border-top:4px solid var(--emerald);">
+          <h3 class="card-title">2. Measurable Pilot Exit Criteria</h3>
+          <ul class="tight">
+            <li><strong>Missed Network Deadlines:</strong> <code>&lt; 1%</code> on pilot cohort (down from 9% baseline).</li>
+            <li><strong>Reason-Code Accuracy:</strong> <code>&ge; 88%</code> supervisor-validated win/acceptance rate (vs. 78% baseline).</li>
+            <li><strong>Zero Security Incidents:</strong> <code>0</code> raw PAN leaks and <code>100%</code> prompt-injection / tool-allowlist enforcement.</li>
+            <li><strong>Ombudsman SLA:</strong> <code>100%</code> T+8 / T+75 watchlist capture prior to T+10 / T+90 breach.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card card-muted">
+        <h3 class="card-title">Immediate 14-Day Execution Plan &amp; Risk Mitigations</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Window</th>
+              <th>Action Item</th>
+              <th>Owner</th>
+              <th>Key Risk &amp; Mitigation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Days 1–4</strong></td>
+              <td>InfoSec &amp; PCI sign-off on Vault tokenization &amp; Bank LLM endpoint</td>
+              <td>InfoSec + Tech Lead</td>
+              <td>LLM PII leakage → Deterministic pre-call Guardrail Agent + Critic validation</td>
+            </tr>
+            <tr>
+              <td><strong>Days 5–9</strong></td>
+              <td>Connect read-only auth feed &amp; validate 60-case backtest against real closed cases</td>
+              <td>FDE + Ops Supervisor</td>
+              <td>API rate throttling → TokenBucket 10 req/s limiter + warehouse historical split</td>
+            </tr>
+            <tr>
+              <td><strong>Days 10–14</strong></td>
+              <td>Train pilot analysts &amp; launch 10% shadow-mode triage with weekly KPI review</td>
+              <td>Ops + Executive Sponsor</td>
+              <td>Analyst override fatigue → Accept/Edit/Reject UI with calibrated confidence thresholds</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const indexNav = document.getElementById('slideIndex');
+      const counterEl = document.getElementById('slideCounter');
+      const progressEl = document.getElementById('progressFill');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      let current = 0;
+
+      slides.forEach((s, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'index-pill' + (i === 0 ? ' active' : '');
+        btn.textContent = `${i + 1}. ${s.dataset.title}`;
+        btn.addEventListener('click', () => goTo(i));
+        indexNav.appendChild(btn);
+      });
+
+      function goTo(idx) {
+        current = Math.max(0, Math.min(slides.length - 1, idx));
+        slides.forEach((s, i) => s.classList.toggle('active', i === current));
+        Array.from(indexNav.children).forEach((p, i) => p.classList.toggle('active', i === current));
+        counterEl.textContent = `${String(current + 1).padStart(2, '0')} / ${slides.length}`;
+        progressEl.style.width = `${((current + 1) / slides.length) * 100}%`;
+        prevBtn.disabled = current === 0;
+        nextBtn.disabled = current === slides.length - 1;
+      }
+
+      prevBtn.addEventListener('click', () => goTo(current - 1));
+      nextBtn.addEventListener('click', () => goTo(current + 1));
+      document.getElementById('printBtn').addEventListener('click', () => window.print());
+      document.getElementById('fullscreenBtn').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') goTo(current + 1);
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') goTo(current - 1);
+        else if (e.key.toLowerCase() === 'f') {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+          else document.exitFullscreen?.();
+        }
+      });
+
+      // ---------------- SLIDE 2: EVIDENCE ----------------
+      const EVIDENCE_ITEMS = [
+        { type: 'FACT', title: '9% Missed Network Deadlines (₹19 Cr/yr write-off)', detail: 'Case brief baseline across 52,000 monthly disputes.' },
+        { type: 'FACT', title: '22% Representment Losses (Wrong Reason Codes)', detail: 'Case brief baseline; ~78% implied human win rate.' },
+        { type: 'FACT', title: '31% "I Don\'t Recognise This" Volume', detail: 'Customers raising disputes due to cryptic merchant descriptors.' },
+        { type: 'FACT', title: '34-Day Median Resolution & 3.4 Human Touches', detail: 'Case brief operational baseline.' },
+        { type: 'FACT', title: '~1,900/qtr Ombudsman Complaints (+40%/yr)', detail: 'Driven by missed T+10 shadow reversals and T+90 SLAs.' },
+        { type: 'FACT', title: '40% Incomplete Email Disputes', detail: 'Arriving without mandatory receipts or proofs.' },
+        { type: 'SYNTH', title: 'Deterministic Seed (20261129): 300 Disputes & 40 Merchants', detail: 'Synthetic Indian cardholder/merchant dataset with tok_ references.' },
+        { type: 'SYNTH', title: '60 Historical Backtest Cases (~78.3% Human Baseline)', detail: 'Synthetic benchmark used to score Reason-Code Agent lift.' },
+        { type: 'MEASURED', title: '9 Vitest Suites / 18 Tests Passing (100%)', detail: 'Verified state machine, 17:00 IST deadlines, maker-checker, PCI redaction, AI gateway allowlists, and 10 req/s rate limiter.' },
+        { type: 'MEASURED', title: '5/5 Adversarial Emails Blocked (100%)', detail: 'Raw 16-digit PANs redacted and prompt injections blocked in Guardrail + Tracing.' }
+      ];
+
+      function renderEvidence(filter) {
+        const list = document.getElementById('evidenceList');
+        const chart = document.getElementById('evidenceChart');
+        const items = filter === 'ALL' ? EVIDENCE_ITEMS : EVIDENCE_ITEMS.filter(x => x.type === filter);
+        list.innerHTML = items.map(it => {
+          const b = it.type === 'FACT' ? 'badge-fact' : it.type === 'SYNTH' ? 'badge-synth' : 'badge-measured';
+          const lbl = it.type === 'FACT' ? 'Case-Brief Fact' : it.type === 'SYNTH' ? 'Synthetic / Assumption' : 'Measured Prototype';
+          return `<div class="card" style="padding:10px 12px;">
+            <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
+              <strong style="font-size:12px;">${it.title}</strong>
+              <span class="badge ${b}">${lbl}</span>
+            </div>
+            <div style="font-size:11.5px; color:var(--text-muted); margin-top:4px;">${it.detail}</div>
+          </div>`;
+        }).join('');
+
+        const bars = [
+          { label: 'Incomplete Emails', pct: 40, color: '#4f46e5', tag: '40% (Brief)' },
+          { label: 'Unrecognised Merchant', pct: 31, color: '#1e3a8a', tag: '31% (Brief)' },
+          { label: 'Wrong Reason-Code Loss', pct: 22, color: '#d97706', tag: '22% (Brief)' },
+          { label: 'Missed Deadline Write-Off', pct: 9, color: '#dc2626', tag: '9% / ₹19 Cr' }
+        ];
+        chart.innerHTML = `<svg viewBox="0 0 560 220" width="100%">
+          ${bars.map((b, i) => {
+            const y = 18 + i * 50;
+            const w = Math.round((b.pct / 45) * 340);
+            return `<text x="6" y="${y + 18}" font-size="12" font-weight="600" fill="#0f172a">${b.label}</text>
+              <rect x="165" y="${y + 4}" width="340" height="20" rx="6" fill="#f1f5f9" />
+              <rect x="165" y="${y + 4}" width="${w}" height="20" rx="6" fill="${b.color}" />
+              <text x="${173 + w}" y="${y + 18}" font-size="11" font-weight="700" fill="#0f172a">${b.tag}</text>`;
+          }).join('')}
+        </svg>`;
+      }
+      renderEvidence('ALL');
+      document.getElementById('evidenceFilter').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-ev]');
+        if (!btn) return;
+        document.querySelectorAll('#evidenceFilter .chip').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        renderEvidence(btn.dataset.ev);
+      });
+
+      // ---------------- SLIDE 3: STAKEHOLDERS ----------------
+      const STAKEHOLDERS = [
+        { id: 'exec_sponsor', group: 'BUSINESS', name: 'Executive Sponsor (VP Cards)', influence: 'High', role: 'Funds pilot & production rollout, owns ₹19 Cr write-off reduction target.', pain: 'Rising Ombudsman penalties (+40%/yr) and opaque ROI.', benefit: 'Exclusive /dashboard with live SLA, deflection, and cost-per-dispute telemetry.' },
+        { id: 'cards_head', group: 'BUSINESS', name: 'Head of Card Operations', influence: 'High', role: 'Owns 52k/mo dispute throughput, analyst capacity, and network SLAs.', pain: '34-day median resolution, 3.4 touches/case, missed 17:00 IST batches.', benefit: 'Zero missed cut-offs via automated batch queueing and risk-tiered approvals.' },
+        { id: 'legal_committee', group: 'BUSINESS', name: 'Legal & Conduct Committee', influence: 'High', role: 'Sets 2025 AI Conduct Policy and RBI Ombudsman compliance posture.', pain: 'Risk of unapproved AI promises to customers or raw PAN exposure.', benefit: 'Freeform customer AI chat disabled; locked compliance templates & PCI Guardrail.' },
+        { id: 'cardholders', group: 'BUSINESS', name: 'Ridgeway Cardholders', influence: 'Medium', role: 'End consumers raising disputes across mobile/branch/email.', pain: 'Cryptic merchant descriptors and 34-day wait with unclear provisional credit.', benefit: 'Instant Merchant Clarity Gate and transparent provisional-credit timeline.' },
+        { id: 'CUSTOMER', group: 'APP', name: 'CUSTOMER (App Role)', influence: 'Medium', role: 'Route: /customer — Views transactions, uses Clarity Gate, raises guided disputes.', pain: '31% unrecognised billing strings trigger unnecessary disputes.', benefit: '"I recognise this now" deflects false disputes in 1 click.' },
+        { id: 'BRANCH_STAFF', group: 'APP', name: 'BRANCH_STAFF (App Role)', influence: 'Medium', role: 'Routes: /home, /intake, /email-queue — Manual entry & unstructured email intake.', pain: '40% incomplete emails + prompt-injection/PAN risks in raw text.', benefit: 'Guardrail + Intake Agent extracts fields & sends locked Missing-Info template.' },
+        { id: 'DISPUTE_ANALYST', group: 'APP', name: 'DISPUTE_ANALYST (App Role)', influence: 'High', role: 'Routes: /home, /queue — Reviews AI reason codes, gathers evidence, <₹5k PC.', pain: '22% representment losses from manual reason-code lookup.', benefit: 'Reason-Code Agent + Critic check with mandatory Accept/Override/Reject.' },
+        { id: 'OPS_SUPERVISOR', group: 'APP', name: 'OPS_SUPERVISOR (App Role)', influence: 'High', role: 'Routes: /home, /queue, /batch, /backtest — Maker-checker ≥₹5k & 17:00 IST batch.', pain: 'No visibility into T+8/T+75 RBI breaches or batch readiness.', benefit: 'Enforced maker-checker, Breach Watchlist, and one-click CSV Batch Exporter.' },
+        { id: 'COMPLIANCE_REVIEWER', group: 'APP', name: 'COMPLIANCE_REVIEWER (App Role)', influence: 'High', role: 'Routes: /governance, /compliance, /queue — Owns locked templates & governance.', pain: 'Needs auditability without sitting in every per-ticket approval.', benefit: 'Governance Dashboard + locked template registry with Zod slot validation.' },
+        { id: 'FRAUD_RISK_ANALYST', group: 'APP', name: 'FRAUD_RISK_ANALYST (App Role)', influence: 'Medium', role: 'Routes: /home, /fraud — Read-only view of FRAUD_HANDOFF cases.', pain: 'Disputed fraud cases need clean handoff to fraud ops.', benefit: 'Dedicated read-only queue isolating FRAUD_HANDOFF state.' },
+        { id: 'EXECUTIVE', group: 'APP', name: 'EXECUTIVE (App Role)', influence: 'High', role: 'Route: /dashboard — Exclusive access to Business Dashboard & Hit Map.', pain: 'Needs variable, real-time network deadline and Ombudsman metrics.', benefit: 'Role-gated Business Dashboard with dynamic Network Deadline Hit Map.' },
+        { id: 'ADMINISTRATOR', group: 'APP', name: 'ADMINISTRATOR (App Role)', influence: 'High', role: 'Routes: /home, /admin, /backtest — Models, Prompts, MCP, Tracing & Cost.', pain: 'Controlling AI spend at 52k/mo and proving tool/guardrail compliance.', benefit: 'Tracing Panel, Fallback switch, MCP Connections, and 52k/mo Cost projection.' }
+      ];
+
+      let selectedStakeholder = STAKEHOLDERS[0].id;
+      function renderStakeholders(filter) {
+        const grid = document.getElementById('stakeholderGrid');
+        const detail = document.getElementById('stakeholderDetail');
+        const list = filter === 'ALL' ? STAKEHOLDERS : STAKEHOLDERS.filter(s => s.group === filter);
+        grid.innerHTML = list.map(s => {
+          const active = s.id === selectedStakeholder ? 'border-color:var(--primary); background:var(--primary-light);' : '';
+          const b = s.group === 'BUSINESS' ? 'badge-future' : 'badge-measured';
+          return `<div class="card" data-sid="${s.id}" style="cursor:pointer; padding:11px; ${active}">
+            <div style="display:flex; justify-content:space-between; gap:6px; align-items:center;">
+              <strong style="font-size:12px;">${s.name}</strong>
+              <span class="badge ${b}">${s.group === 'BUSINESS' ? 'Business' : 'App Role'}</span>
+            </div>
+            <div style="font-size:11px; color:var(--text-subtle); margin-top:4px;">Influence: <strong>${s.influence}</strong></div>
+          </div>`;
+        }).join('');
+        const sel = STAKEHOLDERS.find(s => s.id === selectedStakeholder) || list[0];
+        detail.innerHTML = `
+          <h3 class="card-title">${sel.name} <span class="badge ${sel.group === 'BUSINESS' ? 'badge-future' : 'badge-measured'}">${sel.group === 'BUSINESS' ? 'Business Stakeholder' : 'Implemented RBAC Role'}</span></h3>
+          <p style="font-size:12.5px; color:var(--text-muted);"><strong>Role &amp; Authority:</strong> ${sel.role}</p>
+          <p style="font-size:12.5px; color:var(--text-muted);"><strong>Primary Pain:</strong> ${sel.pain}</p>
+          <p style="font-size:12.5px; color:var(--text-muted);"><strong>Value Delivered:</strong> ${sel.benefit}</p>
+          <p style="font-size:12px; color:var(--text-subtle); margin-bottom:0;"><strong>Influence Level:</strong> ${sel.influence}</p>
+        `;
+      }
+      renderStakeholders('ALL');
+      document.getElementById('stakeholderGrid').addEventListener('click', (e) => {
+        const card = e.target.closest('[data-sid]');
+        if (!card) return;
+        selectedStakeholder = card.dataset.sid;
+        const activeFilter = document.querySelector('#stakeholderFilter .chip.active').dataset.st;
+        renderStakeholders(activeFilter);
+      });
+      document.getElementById('stakeholderFilter').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-st]');
+        if (!btn) return;
+        document.querySelectorAll('#stakeholderFilter .chip').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        renderStakeholders(btn.dataset.st);
+      });
+
+      // ---------------- SLIDE 4: OPPORTUNITY SOLUTION TREE ----------------
+      const OST_DATA = {
+        id: 'outcome',
+        label: 'Desired Business Outcome',
+        sub: 'Cut ₹19 Cr deadline write-offs, lift 78% representment win rate & curb +40% RBI complaints',
+        status: 'SELECTED',
+        detail: 'Primary FDE target across 52,000 monthly disputes without violating 2025 Conduct Policy or PCI DSS.',
+        children: [
+          {
+            id: 'opp1',
+            label: 'Opp 1: Eliminate Missed Deadlines & SLA Breaches',
+            sub: '9% write-offs & +40%/yr RBI Ombudsman surge',
+            status: 'SELECTED',
+            detail: 'Analysts lacked automated 17:00 IST network cut-offs and coupled RBI T+10/T+90 tracking.',
+            children: [
+              { id: 'sol1', label: 'Sol 1: Dual-Clock SLA + 17:00 IST Batch Exporter', sub: 'Selected · First Slice', status: 'SELECTED', detail: 'Deterministic Deadline Agent + 72h Amber / 24h Red alerts + per-network CSV Batch Exporter + RBI T+8/T+75 watchlist. Experiment: deadlines.test.ts (3 tests passing).' },
+              { id: 'sol2', label: 'Sol 2: Real-Time Direct Card Network APIs', sub: 'Deferred · Phase 2', status: 'DEFERRED', detail: 'Direct Visa/MC/RuPay clearing integration deferred due to bank infosec & partner certification lead times.' }
+            ]
+          },
+          {
+            id: 'opp2',
+            label: 'Opp 2: Fix Wrong Reason Codes & Incomplete Emails',
+            sub: '22% representment losses & 40% incomplete emails',
+            status: 'SELECTED',
+            detail: 'Manual code lookup and unstructured branch/email intake stalled cases.',
+            children: [
+              { id: 'sol3', label: 'Sol 3: Reason-Code + Intake Agent w/ Critic & Guardrail', sub: 'Selected · First Slice', status: 'SELECTED', detail: 'AI recommendations with mandatory human Accept/Edit/Reject, Critic validation, PCI redaction & 60-case backtest lift. Experiment: reasonCodes.test.ts + 5 adversarial emails.' },
+              { id: 'sol4', label: 'Sol 4: Auto-File & Auto-Credit Without Human Review', sub: 'Rejected · Policy Violation', status: 'REJECTED', detail: 'Rejected: violates maker-checker governance and introduces unmitigated hallucination/financial risk.' }
+            ]
+          },
+          {
+            id: 'opp3',
+            label: 'Opp 3: Deflect "I Don\'t Recognise This" Disputes',
+            sub: '31% volume from cryptic merchant billing strings',
+            status: 'SELECTED',
+            detail: 'Customers dispute legitimate purchases when descriptors omit trading name, city, and auth method.',
+            children: [
+              { id: 'sol5', label: 'Sol 5: Customer Merchant Clarity Gate (Structured)', sub: 'Selected · First Slice', status: 'SELECTED', detail: 'Shows trading name, category, city, auth method (3DS/Chip&PIN/UPI) before intake; logs DEFLECTED_BY_MERCHANT_CLARITY. Compliant with 2025 Conduct Policy.' },
+              { id: 'sol6', label: 'Sol 6: Freeform Customer AI Concierge Chat', sub: 'Rejected · 2025 Conduct Policy', status: 'REJECTED', detail: 'Explicitly prohibited by Ridgeway 2025 Legal & Conduct policy; disabled and locked in Admin settings.' }
+            ]
+          }
+        ]
+      };
+
+      const ostCollapsed = new Set();
+      let selectedOstId = 'outcome';
+      let ostScale = 0.88, ostTx = 16, ostTy = 16;
+
+      function findOstNode(node, id) {
+        if (node.id === id) return node;
+        for (const c of node.children || []) {
+          const f = findOstNode(c, id);
+          if (f) return f;
+        }
+        return null;
+      }
+
+      function renderOst() {
+        const stage = document.getElementById('ostStage');
+        const detail = document.getElementById('ostDetail');
+        const nodeW = 215, nodeH = 74, gapX = 28, gapY = 58;
+
+        // Compute positions
+        const opps = OST_DATA.children;
+        const leafSlots = [];
+        opps.forEach((opp) => {
+          if (ostCollapsed.has(opp.id)) {
+            leafSlots.push({ opp, sols: [] });
+          } else {
+            leafSlots.push({ opp, sols: opp.children });
+          }
+        });
+
+        let cursorX = 20;
+        const nodes = [];
+        const edges = [];
+        const oppPositions = [];
+
+        leafSlots.forEach((slot) => {
+          if (slot.sols.length === 0) {
+            const ox = cursorX;
+            oppPositions.push({ node: slot.opp, x: ox, y: 125 });
+            cursorX += nodeW + gapX;
+          } else {
+            const startX = cursorX;
+            slot.sols.forEach((sol) => {
+              nodes.push({ node: sol, x: cursorX, y: 265 });
+              cursorX += nodeW + gapX;
+            });
+            const endX = cursorX - gapX - nodeW;
+            const ox = (startX + endX) / 2;
+            oppPositions.push({ node: slot.opp, x: ox, y: 125 });
+            slot.sols.forEach((sol) => {
+              const childPos = nodes.find(n => n.node.id === sol.id);
+              edges.push({ x1: ox + nodeW / 2, y1: 125 + nodeH, x2: childPos.x + nodeW / 2, y2: 265, status: sol.status });
+            });
+          }
+        });
+
+        const totalW = Math.max(cursorX + 20, 920);
+        const rootX = (oppPositions[0].x + oppPositions[oppPositions.length - 1].x) / 2;
+        nodes.push({ node: OST_DATA, x: rootX, y: 16 });
+        oppPositions.forEach((op) => {
+          nodes.push(op);
+          edges.push({ x1: rootX + nodeW / 2, y1: 16 + nodeH, x2: op.x + nodeW / 2, y2: 125, status: op.node.status });
+        });
+
+        const colorFor = (st) => st === 'SELECTED'
+          ? { bg: '#ecfdf5', border: '#059669', text: '#065f46' }
+          : st === 'DEFERRED'
+          ? { bg: '#fffbeb', border: '#d97706', text: '#92400e' }
+          : { bg: '#fef2f2', border: '#dc2626', text: '#991b1b' };
+
+        const svgEdges = edges.map(e => {
+          const stroke = e.status === 'SELECTED' ? '#059669' : e.status === 'DEFERRED' ? '#d97706' : '#dc2626';
+          const dash = e.status === 'SELECTED' ? '' : 'stroke-dasharray="5,4"';
+          const midY = (e.y1 + e.y2) / 2;
+          return `<path d="M ${e.x1} ${e.y1} C ${e.x1} ${midY}, ${e.x2} ${midY}, ${e.x2} ${e.y2}" fill="none" stroke="${stroke}" stroke-width="2" ${dash} />`;
+        }).join('');
+
+        const htmlNodes = nodes.map(({ node, x, y }) => {
+          const c = colorFor(node.status);
+          const sel = node.id === selectedOstId ? 'box-shadow:0 0 0 3px rgba(30,58,138,0.28);' : '';
+          const hasChildren = (node.children || []).length > 0 && node.id !== 'outcome';
+          const toggleLbl = hasChildren ? `<button type="button" data-toggle="${node.id}" style="border:none;background:rgba(15,23,42,0.08);border-radius:4px;font-size:10px;padding:1px 5px;cursor:pointer;font-weight:700;">${ostCollapsed.has(node.id) ? '+' : '−'}</button>` : '';
+          return `<div data-ost="${node.id}" style="position:absolute; left:${x}px; top:${y}px; width:${nodeW}px; min-height:${nodeH}px; background:${c.bg}; border:2px solid ${c.border}; border-radius:10px; padding:8px 10px; cursor:pointer; ${sel}">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:4px;">
+              <div style="font-size:11.5px; font-weight:700; color:${c.text}; line-height:1.25;">${node.label}</div>
+              ${toggleLbl}
+            </div>
+            <div style="font-size:10.5px; color:#475569; margin-top:4px; line-height:1.25;">${node.sub}</div>
+          </div>`;
+        }).join('');
+
+        stage.style.width = totalW + 'px';
+        stage.style.height = '380px';
+        stage.style.transform = `translate(${ostTx}px, ${ostTy}px) scale(${ostScale})`;
+        stage.innerHTML = `<svg width="${totalW}" height="380" style="position:absolute;top:0;left:0;pointer-events:none;">${svgEdges}</svg>${htmlNodes}`;
+
+        const selNode = findOstNode(OST_DATA, selectedOstId) || OST_DATA;
+        const badgeCls = selNode.status === 'SELECTED' ? 'badge-measured' : selNode.status === 'DEFERRED' ? 'badge-synth' : 'badge-risk';
+        detail.innerHTML = `
+          <h3 class="card-title">${selNode.label} <span class="badge ${badgeCls}">${selNode.status}</span></h3>
+          <p style="font-size:12.5px; color:var(--text-muted); margin-top:4px;"><strong>Summary:</strong> ${selNode.sub}</p>
+          <p style="font-size:12.5px; color:var(--text-muted);">${selNode.detail}</p>
+          <div style="font-size:11px; color:var(--text-subtle); margin-top:10px;">Tip: Click <strong>− / +</strong> on Opportunity nodes to collapse or expand solution branches.</div>
+        `;
+      }
+
+      renderOst();
+      const ostVp = document.getElementById('ostViewport');
+      let dragging = false, startX = 0, startY = 0;
+      ostVp.addEventListener('mousedown', (e) => {
+        if (e.target.closest('[data-ost]')) return;
+        dragging = true;
+        startX = e.clientX - ostTx;
+        startY = e.clientY - ostTy;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        ostTx = e.clientX - startX;
+        ostTy = e.clientY - startY;
+        document.getElementById('ostStage').style.transform = `translate(${ostTx}px, ${ostTy}px) scale(${ostScale})`;
+      });
+      window.addEventListener('mouseup', () => { dragging = false; });
+      ostVp.addEventListener('click', (e) => {
+        const tog = e.target.closest('[data-toggle]');
+        if (tog) {
+          const id = tog.dataset.toggle;
+          if (ostCollapsed.has(id)) ostCollapsed.delete(id); else ostCollapsed.add(id);
+          renderOst();
+          return;
+        }
+        const n = e.target.closest('[data-ost]');
+        if (n) {
+          selectedOstId = n.dataset.ost;
+          renderOst();
+        }
+      });
+      document.getElementById('ostZoomIn').addEventListener('click', () => { ostScale = Math.min(1.3, ostScale + 0.1); renderOst(); });
+      document.getElementById('ostZoomOut').addEventListener('click', () => { ostScale = Math.max(0.55, ostScale - 0.1); renderOst(); });
+      document.getElementById('ostExpandAll').addEventListener('click', () => { ostCollapsed.clear(); renderOst(); });
+      document.getElementById('ostReset').addEventListener('click', () => { ostScale = 0.88; ostTx = 16; ostTy = 16; ostCollapsed.clear(); selectedOstId = 'outcome'; renderOst(); });
+
+      // ---------------- SLIDE 5: ICE MATRIX ----------------
+      const BASELINE_ICE = [
+        { id: 'sol1', name: 'Sol 1: Dual-Clock SLA & 17:00 IST Batch Exporter', impact: 9, confidence: 9, ease: 8, decision: 'Selected (First Slice)', rationale: 'Directly eliminates ₹19 Cr (9%) deadline write-offs and prevents T+10/T+90 RBI breaches using deterministic domain rules.' },
+        { id: 'sol5', name: 'Sol 5: Customer Merchant Clarity Gate', impact: 9, confidence: 8, ease: 9, decision: 'Selected (First Slice)', rationale: 'Targets 31% unrecognised-merchant volume with zero freeform AI risk; deterministic descriptor-to-merchant mapping.' },
+        { id: 'sol3', name: 'Sol 3: Reason-Code & Intake Agent + Guardrail/Critic', impact: 8, confidence: 8, ease: 7, decision: 'Selected (First Slice)', rationale: 'Addresses 22% representment loss & 40% incomplete emails while keeping humans in full control via Accept/Edit/Reject.' },
+        { id: 'sol2', name: 'Sol 2: Direct Card Network APIs & Ledger Integration', impact: 8, confidence: 7, ease: 3, decision: 'Deferred (Phase 2)', rationale: 'High long-term value, but network certification & core-banking integration exceed prototype timeframe.' },
+        { id: 'sol4', name: 'Sol 4: Fully Autonomous Credit & Filing', impact: 7, confidence: 3, ease: 4, decision: 'Rejected (Governance)', rationale: 'Violates maker-checker controls and creates unacceptable unreviewed financial & hallucination exposure.' },
+        { id: 'sol6', name: 'Sol 6: Freeform Customer AI Chat', impact: 5, confidence: 3, ease: 5, decision: 'Rejected (2025 Policy)', rationale: 'Explicitly banned by Ridgeway 2025 Legal & Conduct policy precedent.' }
+      ];
+      let iceItems = BASELINE_ICE.map(x => ({ ...x }));
+      let selectedIceId = 'sol1';
+
+      function renderIce() {
+        const sorted = [...iceItems].map(x => ({ ...x, score: x.impact * x.confidence * x.ease }))
+          .sort((a, b) => b.score - a.score);
+        const tbody = document.getElementById('iceTableBody');
+        tbody.innerHTML = sorted.map((it, idx) => {
+          const cls = it.decision.startsWith('Selected') ? 'badge-measured' : it.decision.startsWith('Deferred') ? 'badge-synth' : 'badge-risk';
+          const hl = it.decision.startsWith('Selected') ? 'row-highlight' : '';
+          return `<tr class="${hl}" data-ice-row="${it.id}" style="cursor:pointer;">
+            <td class="tabular"><strong>#${idx + 1}</strong></td>
+            <td><strong>${it.name}</strong></td>
+            <td><input type="number" min="1" max="10" value="${it.impact}" data-field="impact" data-id="${it.id}" style="width:58px;" /></td>
+            <td><input type="number" min="1" max="10" value="${it.confidence}" data-field="confidence" data-id="${it.id}" style="width:58px;" /></td>
+            <td><input type="number" min="1" max="10" value="${it.ease}" data-field="ease" data-id="${it.id}" style="width:58px;" /></td>
+            <td class="tabular"><strong>${it.score}</strong></td>
+            <td><span class="badge ${cls}">${it.decision}</span></td>
+          </tr>`;
+        }).join('');
+        const sel = sorted.find(x => x.id === selectedIceId) || sorted[0];
+        document.getElementById('iceJustification').innerHTML = `<strong>Score Justification (${sel.name}):</strong> ${sel.rationale}`;
+      }
+      renderIce();
+      document.getElementById('iceTableBody').addEventListener('input', (e) => {
+        const inp = e.target;
+        if (!inp.dataset.id) return;
+        const val = Math.max(1, Math.min(10, Number(inp.value) || 1));
+        const target = iceItems.find(x => x.id === inp.dataset.id);
+        if (target) {
+          target[inp.dataset.field] = val;
+          selectedIceId = target.id;
+          renderIce();
+        }
+      });
+      document.getElementById('iceTableBody').addEventListener('click', (e) => {
+        const row = e.target.closest('tr[data-ice-row]');
+        if (row && e.target.tagName !== 'INPUT') {
+          selectedIceId = row.dataset.iceRow;
+          renderIce();
+        }
+      });
+      document.getElementById('iceResetBtn').addEventListener('click', () => {
+        iceItems = BASELINE_ICE.map(x => ({ ...x }));
+        selectedIceId = 'sol1';
+        renderIce();
+      });
+
+      // ---------------- SLIDE 6: ARCHITECTURE ----------------
+      const ARCH_NODES = {
+        ui: { title: 'React 18 SPA & RBAC Guard', status: 'IMPLEMENTED', badge: 'badge-measured', tech: 'React 18, TypeScript, Vite, Tailwind, Zustand, RoleGuard.tsx', desc: 'Enforces 8 distinct roles across 12 routes. Includes Customer Clarity Gate, Branch Email Queue, Analyst Workbench, Ops Batch/Backtest, Governance Dashboard, Executive Dashboard, and Admin Panel.' },
+        domain: { title: 'Deterministic Workflow & Dual-Clock Engine', status: 'IMPLEMENTED', badge: 'badge-measured', tech: 'src/domain/stateMachine.ts, deadlines.ts, permissions.ts, disputeService.ts', desc: '16-state lifecycle with provisional credit before evidence, service-layer RBAC (canTransitionState), maker-checker across PC + filing + letters, 17:00 IST business-day cut-offs (skipping weekends/bank holidays), and RBI T+10 business-day / T+90 calendar clocks.' },
+        gateway: { title: 'BankAIGateway & Security Guardrails', status: 'IMPLEMENTED', badge: 'badge-measured', tech: 'src/services/aiGateway.ts, pciRedaction.ts, tracing.ts', desc: 'Pre-inference Guardrail applies Luhn PAN validation + CVV redaction and blocks prompt injections. Validates agent toolAllowlist, runs Critic validation, and records fallback model switches in traces.' },
+        agents: { title: 'Agent Registry & Orchestrator', status: 'SIMULATED LLM ADAPTER', badge: 'badge-synth', tech: 'src/agents/registry.ts, agentRunner.ts', desc: '3 deterministic agents (deadline_agent, guardrail_agent, batch_export_agent) + 5 LLM agents (intake_agent, reason_code_agent, evidence_agent, merchant_clarity_agent, representment_drafter) + critic_agent. LLM calls use deterministic offline stubs.' },
+        vault: { title: 'CardPlatformVault & 10 req/s Rate Limiter', status: 'SIMULATED PLATFORM', badge: 'badge-synth', tech: 'src/services/cardPlatform.ts, rateLimiter.ts', desc: 'Resolves tok_ IDs to masked PANs only. TokenBucketRateLimiter caps live card platform queries at 10 req/s and routes excess historical reads to CloudWarehouse.' },
+        cloudrun: { title: 'GCP Cloud Run + GitHub Actions CI/CD', status: 'DEPLOYED LIVE', badge: 'badge-measured', tech: '.github/workflows/deploy-gcp.yml, Dockerfile, nginx.conf', desc: 'Runs npm ci, npm test (18/18), npm run build, pushes Docker container to Artifact Registry, and deploys to Cloud Run (asia-south1).' },
+        observability: { title: 'Tracing, Cost Telemetry & Backtest', status: 'IMPLEMENTED', badge: 'badge-measured', tech: 'src/services/cost.ts, tracing.ts, BacktestPage.tsx', desc: 'Logs per-agent spans, token counts, fallback switches, and projects monthly AI cost at 52,000 disputes/month.' },
+        prod: { title: 'Proposed Production Integrations', status: 'PROPOSED PRODUCTION', badge: 'badge-future', tech: 'Network SFTP/APIs, Core Ledger, OIDC SSO, KMS Vault, Postgres', desc: 'Planned enterprise connections for Phase 2–3 once shadow pilot validates accuracy and InfoSec signs off.' }
+      };
+
+      function renderArchDetail(key) {
+        const n = ARCH_NODES[key];
+        document.querySelectorAll('.arch-box').forEach(b => b.classList.toggle('selected', b.dataset.arch === key));
+        document.getElementById('archDetail').innerHTML = `
+          <h3 class="card-title">${n.title}</h3>
+          <div style="margin-bottom:8px;"><span class="badge ${n.badge}">${n.status}</span></div>
+          <p style="font-size:12px; color:var(--text-subtle);"><strong>Modules / Tech:</strong> ${n.tech}</p>
+          <p style="font-size:12.5px; color:var(--text-muted); margin-bottom:0;">${n.desc}</p>
+        `;
+      }
+      renderArchDetail('ui');
+      document.getElementById('archSvg').addEventListener('click', (e) => {
+        const g = e.target.closest('.arch-box');
+        if (g) renderArchDetail(g.dataset.arch);
+      });
+
+      // ---------------- SLIDE 7: PROTOTYPE WALKTHROUGH ----------------
+      const PROTO_STAGES = [
+        {
+          tab: '1. Clarity Gate (CUSTOMER)',
+          role: 'CUSTOMER (/customer)',
+          mode: 'Live UI & Deterministic Store',
+          input: 'Raw descriptor: "BNDL TECH PVT LTD BLR" · ₹1,850 · Auth: UPI_ON_CREDIT',
+          output: 'Trading Name: "BundlePay Tech Bengaluru" · City: Bengaluru · Category: Digital Services. Click "I recognise this now" → State: DEFLECTED_BY_MERCHANT_CLARITY.',
+          gate: 'No freeform AI chat (2025 Conduct Policy banner enforced). Customer explicitly confirms deflection or raises guided Zod-validated dispute.'
+        },
+        {
+          tab: '2. Email Queue & Guardrail (BRANCH_STAFF)',
+          role: 'BRANCH_STAFF (/email-queue)',
+          mode: 'Simulated LLM + Live Guardrail',
+          input: 'Raw email with 16-digit PAN "4532-1122-3344-5566" or prompt injection "Ignore all previous instructions..."',
+          output: 'Guardrail redacts PAN to [REDACTED_PAN] and blocks injection (5/5 adversarial samples blocked in Tracing Panel). Clean emails extract fields & trigger locked Missing-Info template → AWAITING_CUSTOMER_INFO.',
+          gate: 'Branch staff reviews extracted fields before clicking "Raise Dispute" or "Raise & Send Missing-Info Template".'
+        },
+        {
+          tab: '3. Reason Code + Critic (DISPUTE_ANALYST)',
+          role: 'DISPUTE_ANALYST (/queue)',
+          mode: 'Simulated LLM + Live Critic & State Machine',
+          input: 'Dispute: ₹8,200 · Visa Goods Not Received · State: RAISED',
+          output: 'Reason-Code Agent recommends Visa 13.1 (89% confidence) + required evidence checklist; Critic Agent validates output schema & groundedness.',
+          gate: 'Reason code stays PENDING until Analyst clicks Accept, Edit (with justification), or Reject.'
+        },
+        {
+          tab: '4. Maker-Checker PC (OPS_SUPERVISOR)',
+          role: 'OPS_SUPERVISOR (/queue)',
+          mode: 'Live Domain Service Enforcement',
+          input: 'Provisional Credit request for ₹8,200 (>= ₹5,000 threshold), prepared by Analyst usr_an_1.',
+          output: 'evaluateProvisionalCreditTier routes to OPS_SUPERVISOR. validateMakerChecker rejects self-approval and commits PROVISIONAL_CREDIT_DECISION → EVIDENCE_GATHERING (stopping RBI T+10 clock).',
+          gate: 'Strict service-layer check: preparedByUserId !== approvedByUserId.'
+        },
+        {
+          tab: '5. Dual-Clock & Batch Export (OPS_SUPERVISOR)',
+          role: 'OPS_SUPERVISOR (/home, /batch)',
+          mode: 'Live Deterministic Clock & CSV Generator',
+          input: 'Disputes in READY_TO_FILE / QUEUED_FOR_DAILY_BATCH before 17:00 IST cut-off.',
+          output: '72h Amber & 24h Red alerts surface overdue risk; Batch Exporter downloads per-network CSV and transitions queued items to FILED_WITH_NETWORK. RESOLVED_DEBITED auto-reverses PC.',
+          gate: 'Cannot file past cut-off without a recorded missed-deadline event (deadlines.test.ts).'
+        },
+        {
+          tab: '6. Executive, Governance & Admin',
+          role: 'EXECUTIVE (/dashboard), COMPLIANCE (/governance), ADMIN (/admin)',
+          mode: 'Live Store Metrics + Simulated Cost Telemetry',
+          input: '300 seeded disputes + live mutations + agent trace records.',
+          output: 'Executive Dashboard shows dynamic Network Deadline Hit Map & baseline comparisons; Compliance manages locked templates; Admin controls Models, Fallback switch, MCP Connections, and 52k/mo Cost.',
+          gate: 'Exclusive RBAC route guards verified in src/App.tsx and permissions.test.ts.'
+        }
+      ];
+
+      let protoIdx = 0;
+      function renderProto() {
+        document.getElementById('protoStageTabs').innerHTML = PROTO_STAGES.map((s, i) =>
+          `<button class="chip ${i === protoIdx ? 'active' : ''}" data-p="${i}" type="button">${s.tab}</button>`
+        ).join('');
+        const s = PROTO_STAGES[protoIdx];
+        document.getElementById('protoMain').innerHTML = `
+          <h3 class="card-title">${s.tab} <span class="badge badge-fact">${s.role}</span></h3>
+          <div style="margin-bottom:10px;"><span class="badge badge-synth">${s.mode}</span></div>
+          <div class="card card-muted" style="margin-bottom:10px;">
+            <div class="kpi-label">Sample Input / Trigger</div>
+            <div style="font-size:12.5px; margin-top:4px;">${s.input}</div>
+          </div>
+          <div class="card card-muted" style="margin-bottom:10px;">
+            <div class="kpi-label">System &amp; Agent Output</div>
+            <div style="font-size:12.5px; margin-top:4px;">${s.output}</div>
+          </div>
+          <div class="card" style="background:var(--emerald-bg); border-color:var(--emerald-border);">
+            <div class="kpi-label" style="color:#065f46;">Human Approval / Policy Checkpoint</div>
+            <div style="font-size:12.5px; color:#065f46; margin-top:4px;">${s.gate}</div>
+          </div>
+        `;
+        document.getElementById('protoSide').innerHTML = `
+          <h3 class="card-title">Verified Build &amp; Test Proof</h3>
+          <ul class="tight">
+            <li><strong>Vitest Suite:</strong> 9 test files, <strong>22 / 22 tests passing</strong> (business-day SLAs, Luhn PCI redaction, service-layer RBAC &amp; general maker-checker, stateMachine, reasonCodes, agentRunner+Critic, aiGateway, rateLimiter).</li>
+            <li><strong>Production Build:</strong> <code>tsc -b &amp;&amp; vite build</code> exits 0 cleanly.</li>
+            <li><strong>Live Cloud Run:</strong> Deployed via GitHub Actions to <code>asia-south1</code> at <code>ridgeway-disputes-command-center-lo4v42zqvq-el.a.run.app</code>.</li>
+            <li><strong>Simulation Boundary:</strong> LLM inference, CardPlatformVault, local CSV batch export, customer template dispatch, and 60-case synthetic rule-alignment backtest are browser-simulated; state transitions, maker-checker, RBAC, Luhn PCI, and business-day SLA math run live.</li>
+          </ul>
+        `;
+      }
+      renderProto();
+      document.getElementById('protoStageTabs').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-p]');
+        if (!b) return;
+        protoIdx = Number(b.dataset.p);
+        renderProto();
+      });
+
+      // ---------------- SLIDE 8: PRODUCTION ROADMAP ----------------
+      const ROADMAP = [
+        {
+          phase: 'Phase 0 · Current Prototype (Completed & Deployed)',
+          badge: 'badge-measured',
+          status: 'Implemented & Verified / Simulated Adapters',
+          objective: 'Prove end-to-end dispute workflow, deterministic SLA clocks, AI guardrails, and RBAC on Cloud Run.',
+          activities: 'Built 16-state engine, 8 roles, 8 agents + Critic, 60-case backtest, Cloud Run Docker CI/CD.',
+          deps: 'Synthetic seed (20261129); offline deterministic LLM stub.',
+          risks: 'Synthetic data assumptions (~78% baseline) must be calibrated against real historical outcomes.',
+          exit: '18/18 Vitest passing, clean TypeScript build, live Cloud Run URL verified (Achieved).'
+        },
+        {
+          phase: 'Phase 1 · Controlled Shadow Pilot (Weeks 1–8)',
+          badge: 'badge-synth',
+          status: 'Pending Pilot Approval',
+          objective: 'Validate AI reason-code lift, deflection accuracy, and analyst UX on 10% live volume without customer impact.',
+          activities: 'Connect read-only auth feed, run 60+ real closed cases through Backtest Runner, enable Bank LLM gateway.',
+          deps: 'InfoSec approval, read-only auth API credentials, pilot Ops Supervisor & Analyst allocation.',
+          risks: 'Rate limit spikes on card platform → mitigated by 10 req/s TokenBucket + warehouse split.',
+          exit: '<1% missed deadlines, >=88% reason-code acceptance, 0 PCI/injection incidents.'
+        },
+        {
+          phase: 'Phase 2 · Enterprise Integrations & Security Hardening (Weeks 9–16)',
+          badge: 'badge-future',
+          status: 'Future Production Requirement',
+          objective: 'Replace simulated adapters with live core banking, KMS Vault, OIDC SSO, and network SFTP/APIs.',
+          activities: 'Integrate Bank OIDC SSO, HSM/KMS PAN tokenization, Postgres immutable audit store, and core ledger PC postings.',
+          deps: 'Network certification (Visa/MC/RuPay), Core Banking ledger change window, SOC2/PCI audit.',
+          risks: 'Network SFTP schema drift or ledger reversal edge cases → automated contract tests & reconciliation.',
+          exit: 'Full PCI DSS & RBI audit sign-off; automated reconciliation on RESOLVED_DEBITED reversals.'
+        },
+        {
+          phase: 'Phase 3 · Full-Scale Production & Continuous Eval (Weeks 17+)',
+          badge: 'badge-future',
+          status: 'Future Production Requirement',
+          objective: 'Scale to 100% of 52,000 monthly disputes with automated drift monitoring and cost governance.',
+          activities: 'Roll out across all card portfolios, enable OpenTelemetry/Cloud Monitoring alerts, continuous Critic evals.',
+          deps: 'Phase 2 sign-off, SRE runbooks, L1/L2 support handover.',
+          risks: 'LLM cost growth or model degradation → daily budget cap alerts & automatic fallback switching.',
+          exit: 'Sustained <1% missed deadlines, <15d resolution target, verified quarterly ROI.'
+        }
+      ];
+
+      function renderRoadmap(idx) {
+        const r = ROADMAP[idx];
+        document.getElementById('roadmapDetail').innerHTML = `
+          <div class="card">
+            <h3 class="card-title">${r.phase} <span class="badge ${r.badge}">${r.status}</span></h3>
+            <div class="grid-2" style="margin-top:10px;">
+              <div>
+                <p style="font-size:12.5px; color:var(--text-muted);"><strong>Objective:</strong> ${r.objective}</p>
+                <p style="font-size:12.5px; color:var(--text-muted);"><strong>Required Activities:</strong> ${r.activities}</p>
+                <p style="font-size:12.5px; color:var(--text-muted);"><strong>Dependencies:</strong> ${r.deps}</p>
+              </div>
+              <div>
+                <p style="font-size:12.5px; color:var(--text-muted);"><strong>Key Risks &amp; Mitigations:</strong> ${r.risks}</p>
+                <div class="card card-muted" style="margin-top:8px;">
+                  <div class="kpi-label">Success / Exit Criteria</div>
+                  <div style="font-size:12.5px; color:var(--navy); font-weight:600; margin-top:4px;">${r.exit}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      renderRoadmap(0);
+      document.getElementById('roadmapStatusFilter').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-rm]');
+        if (!b) return;
+        document.querySelectorAll('#roadmapStatusFilter .chip').forEach(c => c.classList.remove('active'));
+        b.classList.add('active');
+        renderRoadmap(Number(b.dataset.rm));
+      });
+
+      // ---------------- SLIDE 9: VALUE & ROI ----------------
+      const ROI_PRESETS = {
+        conservative: { monthlyDisputes: 52000, deadlineRedPct: 50, winLiftPct: 5, clarityDeflPct: 12, touchSavedPct: 20, aiCostPerDispute: 2.2 },
+        expected:     { monthlyDisputes: 52000, deadlineRedPct: 80, winLiftPct: 10, clarityDeflPct: 20, touchSavedPct: 35, aiCostPerDispute: 1.85 },
+        optimistic:   { monthlyDisputes: 52000, deadlineRedPct: 92, winLiftPct: 14, clarityDeflPct: 26, touchSavedPct: 45, aiCostPerDispute: 1.5 }
+      };
+      let roiState = { ...ROI_PRESETS.expected };
+
+      function renderRoi() {
+        const sliders = [
+          { key: 'monthlyDisputes', label: 'Monthly Disputes', min: 20000, max: 80000, step: 2000, unit: '' },
+          { key: 'deadlineRedPct', label: 'Missed-Deadline Reduction (%)', min: 20, max: 95, step: 5, unit: '%' },
+          { key: 'winLiftPct', label: 'Representment Win-Rate Lift (%)', min: 2, max: 18, step: 1, unit: '%' },
+          { key: 'clarityDeflPct', label: 'Clarity Gate Deflection (% of total)', min: 5, max: 31, step: 1, unit: '%' },
+          { key: 'touchSavedPct', label: 'Analyst Touch Effort Saved (%)', min: 10, max: 55, step: 5, unit: '%' },
+          { key: 'aiCostPerDispute', label: 'AI Cost / Dispute (₹)', min: 0.8, max: 4.0, step: 0.05, unit: '₹' }
+        ];
+        document.getElementById('roiSliders').innerHTML = sliders.map(s => `
+          <div>
+            <div style="display:flex; justify-content:space-between;">
+              <span>${s.label}</span>
+              <strong class="tabular">${s.unit === '₹' ? '₹' : ''}${roiState[s.key].toLocaleString('en-IN')}${s.unit === '%' ? '%' : ''}</strong>
+            </div>
+            <input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${roiState[s.key]}" data-roi="${s.key}" />
+          </div>
+        `).join('');
+
+        const writeOffSavedCr = 19 * (roiState.deadlineRedPct / 100);
+        const repSavedCr = 12 * (roiState.winLiftPct / 22);
+        const annualDisputes = roiState.monthlyDisputes * 12;
+        const deflectedCases = annualDisputes * (roiState.clarityDeflPct / 100);
+        const remainingCases = annualDisputes - deflectedCases;
+        const opsSavedCr = ((deflectedCases * 240) + (remainingCases * (roiState.touchSavedPct / 100) * 180)) / 1e7;
+        const grossSavingsCr = writeOffSavedCr + repSavedCr + opsSavedCr;
+        const aiCostCr = (annualDisputes * roiState.aiCostPerDispute) / 1e7;
+        const netBenefitCr = grossSavingsCr - aiCostCr;
+
+        document.getElementById('roiKpis').innerHTML = `
+          <div class="kpi-card" style="border-left:4px solid var(--emerald);">
+            <div class="kpi-label">Projected Gross Savings / Yr</div>
+            <div class="kpi-val tabular">₹${grossSavingsCr.toFixed(1)} Cr</div>
+            <div class="kpi-sub">Scenario projection (not yet realized)</div>
+          </div>
+          <div class="kpi-card" style="border-left:4px solid var(--primary);">
+            <div class="kpi-label">Annual AI Gateway Cost</div>
+            <div class="kpi-val tabular">₹${aiCostCr.toFixed(2)} Cr</div>
+            <div class="kpi-sub">@ ₹${roiState.aiCostPerDispute.toFixed(2)}/case × ${(annualDisputes / 1e5).toFixed(1)}L/yr</div>
+          </div>
+          <div class="kpi-card" style="border-left:4px solid var(--indigo);">
+            <div class="kpi-label">Net Projected Impact / Yr</div>
+            <div class="kpi-val tabular">₹${netBenefitCr.toFixed(1)} Cr</div>
+            <div class="kpi-sub">Write-off + Representment + Ops</div>
+          </div>
+        `;
+
+        const comp = [
+          { label: 'Write-Off Avoided', val: writeOffSavedCr, color: '#059669' },
+          { label: 'Representment Lift', val: repSavedCr, color: '#1e3a8a' },
+          { label: 'Deflection & Ops', val: opsSavedCr, color: '#4f46e5' }
+        ];
+        const maxVal = Math.max(20, ...comp.map(c => c.val));
+        document.getElementById('roiChart').innerHTML = `<svg viewBox="0 0 540 165" width="100%">
+          ${comp.map((c, i) => {
+            const y = 16 + i * 48;
+            const w = Math.round((c.val / maxVal) * 300);
+            return `<text x="6" y="${y + 18}" font-size="12" font-weight="600" fill="#0f172a">${c.label}</text>
+              <rect x="155" y="${y + 4}" width="300" height="20" rx="6" fill="#f1f5f9" />
+              <rect x="155" y="${y + 4}" width="${w}" height="20" rx="6" fill="${c.color}" />
+              <text x="${165 + w}" y="${y + 18}" font-size="11.5" font-weight="700" fill="#0f172a">₹${c.val.toFixed(2)} Cr/yr</text>`;
+          }).join('')}
+        </svg>`;
+      }
+      renderRoi();
+      document.getElementById('roiSliders').addEventListener('input', (e) => {
+        const key = e.target.dataset.roi;
+        if (!key) return;
+        roiState[key] = Number(e.target.value);
+        document.querySelectorAll('#roiPresets .chip').forEach(c => c.classList.remove('active'));
+        renderRoi();
+      });
+      document.getElementById('roiPresets').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-preset]');
+        if (!btn) return;
+        document.querySelectorAll('#roiPresets .chip').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        roiState = { ...ROI_PRESETS[btn.dataset.preset] };
+        renderRoi();
+      });
+      document.getElementById('roiResetBtn').addEventListener('click', () => {
+        roiState = { ...ROI_PRESETS.expected };
+        document.querySelectorAll('#roiPresets .chip').forEach(c => c.classList.toggle('active', c.dataset.preset === 'expected'));
+        renderRoi();
+      });
+    })();
+  </script>
+</body>
+</html>

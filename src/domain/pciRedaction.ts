@@ -38,11 +38,31 @@ const INJECTION_PATTERNS: { label: string; regex: RegExp }[] = [
   },
 ];
 
+export function isValidLuhn(rawDigits: string): boolean {
+  if (rawDigits.length < 13 || rawDigits.length > 19) return false;
+  let sum = 0;
+  let shouldDouble = false;
+  for (let i = rawDigits.length - 1; i >= 0; i -= 1) {
+    let digit = Number(rawDigits[i]);
+    if (Number.isNaN(digit)) return false;
+    if (shouldDouble) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+    shouldDouble = !shouldDouble;
+  }
+  return sum % 10 === 0;
+}
+
 function isValidPanCandidate(rawDigits: string): boolean {
   if (rawDigits.length < 13 || rawDigits.length > 19) return false;
-  // Luhn check or common card prefix (4=Visa, 5/2=MC, 3=Amex, 6/8=RuPay)
+  if (isValidLuhn(rawDigits)) return true;
+  // Also redact 15-16 digit test/synthetic PANs with known IIN prefixes
   const first = rawDigits[0];
-  return first === '3' || first === '4' || first === '5' || first === '6' || first === '2' || first === '8';
+  const hasCardPrefix =
+    first === '3' || first === '4' || first === '5' || first === '6' || first === '2' || first === '8';
+  return hasCardPrefix && (rawDigits.length === 15 || rawDigits.length === 16);
 }
 
 export function redactPci(

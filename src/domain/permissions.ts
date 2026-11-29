@@ -1,4 +1,4 @@
-import type { Dispute, Role } from './types';
+import type { Dispute, DisputeState, Role } from './types';
 
 export type PermissionAction =
   | 'RAISE_DISPUTE'
@@ -111,4 +111,46 @@ export function validateMakerChecker(
     };
   }
   return { valid: true };
+}
+
+const TRANSITION_ROLE_MATRIX: Record<DisputeState, Role[]> = {
+  RAISED: ['CUSTOMER', 'BRANCH_STAFF', 'DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  DEFLECTED_BY_MERCHANT_CLARITY: ['CUSTOMER', 'BRANCH_STAFF', 'DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  CATEGORISED: ['BRANCH_STAFF', 'DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  AWAITING_CUSTOMER_INFO: ['BRANCH_STAFF', 'DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  PROVISIONAL_CREDIT_DECISION: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  EVIDENCE_GATHERING: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  READY_TO_FILE: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  QUEUED_FOR_DAILY_BATCH: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  FILED_WITH_NETWORK: ['OPS_SUPERVISOR'],
+  REPRESENTMENT: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  PRE_ARBITRATION: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  RESOLVED_CREDITED: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  RESOLVED_DEBITED: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  CUSTOMER_LETTER_SENT: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'COMPLIANCE_REVIEWER'],
+  CLOSED: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+  FRAUD_HANDOFF: ['BRANCH_STAFF', 'DISPUTE_ANALYST', 'OPS_SUPERVISOR'],
+};
+
+export function canTransitionState(
+  role: Role,
+  toState: DisputeState
+): { allowed: boolean; error?: string } {
+  const allowedRoles = TRANSITION_ROLE_MATRIX[toState] ?? [];
+  if (!allowedRoles.includes(role)) {
+    return {
+      allowed: false,
+      error: `Role ${role} is not authorized to transition disputes to ${toState}.`,
+    };
+  }
+  return { allowed: true };
+}
+
+export function requiresMakerCheckerForState(toState: DisputeState): boolean {
+  return (
+    toState === 'READY_TO_FILE' ||
+    toState === 'QUEUED_FOR_DAILY_BATCH' ||
+    toState === 'FILED_WITH_NETWORK' ||
+    toState === 'CUSTOMER_LETTER_SENT'
+  );
 }

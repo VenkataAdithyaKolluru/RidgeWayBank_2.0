@@ -18,10 +18,11 @@ export const BacktestPage: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <FlaskConical className="w-5 h-5 text-blue-800" />
-            Reason-Code Backtest Runner (60 Historical Cases)
+            Reason-Code Backtest Runner (60 Synthetic Cases)
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Evaluates the Reason-Code Agent against 60 seeded resolved representment cases.
+            Synthetic Rule-Alignment Benchmark against 60 seeded cases (not an independent live AI
+            evaluation — ground-truth labels and suggestions share seeded rule mappings).
           </p>
         </div>
 

@@ -8,7 +8,12 @@ import type {
   Role,
 } from '../domain/types';
 import { transitionDispute } from '../domain/stateMachine';
-import { hasPermission, validateMakerChecker } from '../domain/permissions';
+import {
+  canTransitionState,
+  hasPermission,
+  requiresMakerCheckerForState,
+  validateMakerChecker,
+} from '../domain/permissions';
 
 export function simulateLatency(ms = 120): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -65,6 +70,16 @@ export const disputeService = {
     agentRunId?: string;
   }): Promise<Dispute> {
     await simulateLatency(90);
+    const auth = canTransitionState(params.actorRole, params.toState);
+    if (!auth.allowed) {
+      throw new Error(auth.error);
+    }
+    if (requiresMakerCheckerForState(params.toState)) {
+      const mc = validateMakerChecker(params.dispute.preparedByUserId, params.actorId);
+      if (!mc.valid) {
+        throw new Error(mc.error);
+      }
+    }
     return transitionDispute({
       dispute: params.dispute,
       toState: params.toState,

@@ -140,8 +140,9 @@ export const BusinessDashboardPage: React.FC = () => {
             Executive Business Dashboard
           </h1>
           <p className="text-xs text-slate-500">
-            Live P&amp;L, SLA exposure, and agentic workflow KPIs calculated directly from operational
-            dispute data.
+            Active dispute counts and deadline heatmaps reflect live prototype state; historical
+            monthly trends, Ombudsman series, and ₹19 Cr baseline comparisons use synthetic
+            scenario data.
           </p>
         </div>
         <button

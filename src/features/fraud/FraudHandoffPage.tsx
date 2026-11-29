@@ -20,7 +20,8 @@ export const FraudHandoffPage: React.FC = () => {
             Fraud Risk Analyst — Read-Only Handoff Queue ({handoffs.length})
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Fraud Risk Analysts see only FRAUD_HANDOFF cases in read-only mode.
+            Simulated Read-Only Handoff Queue: Fraud Risk Analysts view FRAUD_HANDOFF cases only
+            (no external Fraud Risk case-management acknowledgement integrated).
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-white border border-slate-200 text-xs font-medium text-slate-700">

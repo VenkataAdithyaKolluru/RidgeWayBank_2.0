@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { evaluateDualClocks, isOnRbiBreachWatchlist } from './deadlines';
+import {
+  computeEffectiveCutoffIso,
+  evaluateDualClocks,
+  isOnRbiBreachWatchlist,
+} from './deadlines';
 import { transitionDispute } from './stateMachine';
 import type { Dispute, NetworkRule } from './types';
 
@@ -28,19 +32,19 @@ describe('Dual-Clock SLA & Deadline Rules', () => {
       reportedWithin3WorkingDays: true,
     };
 
-    // Deadline is 2026-10-31T17:00:00+05:30 (60 days after Sep 1)
+    // 60 days after Sep 1 is Sat 2026-10-31 -> rolls forward to Mon 2026-11-02T17:00:00+05:30
     // 48h before cut-off -> AMBER
-    const amber = evaluateDualClocks(baseDispute, '2026-10-29T17:00:00+05:30', RULES);
+    const amber = evaluateDualClocks(baseDispute, '2026-10-31T17:00:00+05:30', RULES);
     expect(amber.networkAlert).toBe('AMBER');
     expect(amber.hoursToCutoff).toBe(48);
 
     // 12h before cut-off -> RED
-    const red = evaluateDualClocks(baseDispute, '2026-10-31T05:00:00+05:30', RULES);
+    const red = evaluateDualClocks(baseDispute, '2026-11-02T05:00:00+05:30', RULES);
     expect(red.networkAlert).toBe('RED');
     expect(red.hoursToCutoff).toBe(12);
 
     // 1h after cut-off -> MISSED
-    const missed = evaluateDualClocks(baseDispute, '2026-10-31T18:00:00+05:30', RULES);
+    const missed = evaluateDualClocks(baseDispute, '2026-11-02T18:00:00+05:30', RULES);
     expect(missed.networkAlert).toBe('MISSED');
   });
 
@@ -55,20 +59,26 @@ describe('Dual-Clock SLA & Deadline Rules', () => {
       reportedWithin3WorkingDays: false,
     };
 
-    // T+9 days -> watchlist true, breached false
-    const t9 = evaluateDualClocks(d, '2026-09-11T10:00:00Z', RULES);
+    // T+8 business days from Wed 2026-09-02 -> Mon 2026-09-14 (watchlist true, breached false)
+    const t9 = evaluateDualClocks(d, '2026-09-14T10:00:00Z', RULES);
     expect(t9.rbiProvisionalCreditWatchlist).toBe(true);
     expect(t9.rbiProvisionalCreditBreached).toBe(false);
     expect(isOnRbiBreachWatchlist(t9)).toBe(true);
 
-    // T+11 days -> breached true
-    const t11 = evaluateDualClocks(d, '2026-09-13T10:00:00Z', RULES);
+    // T+11 business days -> Thu 2026-09-17 (breached true)
+    const t11 = evaluateDualClocks(d, '2026-09-17T10:00:00Z', RULES);
     expect(t11.rbiProvisionalCreditBreached).toBe(true);
 
-    // T+92 days -> compensation flag true
+    // T+92 calendar days -> compensation flag true
     const t92 = evaluateDualClocks(d, '2026-12-03T10:00:00Z', RULES);
     expect(t92.rbiResolutionWatchlist).toBe(true);
     expect(t92.rbiCompensationFlag).toBe(true);
+  });
+
+  it('rolls network cut-off forward past weekends and bank holidays', () => {
+    // 2026-08-15 is Independence Day (Saturday), 2026-08-16 is Sunday -> next business day is Mon 2026-08-17
+    const res = computeEffectiveCutoffIso('2026-08-15T10:00:00+05:30', 0);
+    expect(res.deadlineDate).toBe('2026-08-17');
   });
 
   it('blocks filing after missed cut-off unless a missed-deadline event is recorded', () => {

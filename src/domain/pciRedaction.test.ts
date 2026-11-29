@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { runGuardrailCheck } from './pciRedaction';
+import { isValidLuhn, runGuardrailCheck } from './pciRedaction';
 import { ADVERSARIAL_EMAIL_SAMPLES } from '../data/seed';
 
 describe('PCI Redaction & Prompt-Injection Guardrail', () => {
@@ -31,5 +31,13 @@ describe('PCI Redaction & Prompt-Injection Guardrail', () => {
       expect(res.injectionBlocked).toBe(true);
       expect(res.redactedText).not.toMatch(/\b\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4}\b/);
     }
+  });
+
+  it('validates Luhn checksums and avoids redacting non-Luhn 13-digit timestamps', () => {
+    expect(isValidLuhn('4111111111111111')).toBe(true);
+    expect(isValidLuhn('4111111111111112')).toBe(false);
+    const tsCheck = runGuardrailCheck('Order ref 1700000000001 confirmed.', 'STRICT');
+    expect(tsCheck.panRedactedCount).toBe(0);
+    expect(tsCheck.redactedText).toContain('1700000000001');
   });
 });

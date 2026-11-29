@@ -28,10 +28,13 @@ export const BatchExporterPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Daily Network Batch Exporter (17:00 IST)</h1>
+          <h1 className="text-xl font-bold text-slate-900">
+            Daily Network Batch Exporter (17:00 IST — Simulated)
+          </h1>
           <p className="text-xs text-slate-500">
-            Card networks accept one bulk CSV file per day. Exporting moves queued disputes to
-            FILED_WITH_NETWORK and stops the Network Filing Clock.
+            Simulated Local Batch Export: generates &amp; downloads a local per-network CSV and
+            moves queued disputes to FILED_WITH_NETWORK in prototype state (no live network SFTP
+            upload).
           </p>
         </div>
         <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white border border-slate-200 text-xs text-slate-700">

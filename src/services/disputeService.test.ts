@@ -56,4 +56,37 @@ describe('disputeService Maker-Checker Enforcement', () => {
       })
     ).rejects.toThrow(/Maker-checker violation/i);
   });
+
+  it('enforces role authorization and maker-checker on filing transitions', async () => {
+    await expect(
+      disputeService.transition({
+        dispute: BASE_DISPUTE,
+        toState: 'FILED_WITH_NETWORK',
+        actorId: 'usr_exec_1',
+        actorName: 'Ananya Verma',
+        actorRole: 'EXECUTIVE',
+        reason: 'Unauthorized role attempt',
+        nowIso: '2026-11-25T10:00:00Z',
+      })
+    ).rejects.toThrow(/not authorized/i);
+
+    await expect(
+      disputeService.transition({
+        dispute: {
+          ...BASE_DISPUTE,
+          state: 'EVIDENCE_GATHERING',
+          evidence: [
+            { id: 'e1', type: 'RECEIPT', name: 'r.pdf', uploadedAt: '2026-11-21T10:00:00Z', uploadedBy: 'x', previewText: 'ok', verified: true },
+            { id: 'e2', type: 'DELIVERY_PROOF', name: 'd.pdf', uploadedAt: '2026-11-21T10:00:00Z', uploadedBy: 'x', previewText: 'ok', verified: true },
+          ],
+        },
+        toState: 'READY_TO_FILE',
+        actorId: 'usr_sup_1',
+        actorName: 'Vikram Rao',
+        actorRole: 'OPS_SUPERVISOR',
+        reason: 'Self-filing attempt',
+        nowIso: '2026-11-25T10:00:00Z',
+      })
+    ).rejects.toThrow(/Maker-checker violation/i);
+  });
 });

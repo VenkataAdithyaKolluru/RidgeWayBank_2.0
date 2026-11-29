@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
+  canTransitionState,
   evaluateProvisionalCreditTier,
   hasPermission,
+  requiresMakerCheckerForState,
   validateMakerChecker,
 } from './permissions';
 
@@ -40,5 +42,13 @@ describe('Permissions & Maker-Checker Matrix', () => {
     expect(fail.valid).toBe(false);
     const pass = validateMakerChecker('usr_analyst_1', 'usr_sup_1');
     expect(pass.valid).toBe(true);
+  });
+
+  it('enforces state transition RBAC and maker-checker scope', () => {
+    expect(canTransitionState('CUSTOMER', 'FILED_WITH_NETWORK').allowed).toBe(false);
+    expect(canTransitionState('EXECUTIVE', 'PROVISIONAL_CREDIT_DECISION').allowed).toBe(false);
+    expect(canTransitionState('OPS_SUPERVISOR', 'FILED_WITH_NETWORK').allowed).toBe(true);
+    expect(requiresMakerCheckerForState('READY_TO_FILE')).toBe(true);
+    expect(requiresMakerCheckerForState('EVIDENCE_GATHERING')).toBe(false);
   });
 });
