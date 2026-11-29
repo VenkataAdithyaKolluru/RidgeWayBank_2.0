@@ -8,7 +8,7 @@ on:
 
 env:
   SERVICE_NAME: ridgeway-disputes-command-center
-  REGION: ${{ vars.GCP_REGION || 'asia-south1' }}
+  REGION: asia-south1
 
 jobs:
   test-and-deploy:
