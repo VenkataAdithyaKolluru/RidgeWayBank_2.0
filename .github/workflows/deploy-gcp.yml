@@ -1,4 +1,4 @@
-name: Test & Deploy to GCP Cloud Run
+name: Deploy to Cloud Run
 
 on:
   push:
@@ -6,14 +6,19 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+  id-token: write
+
 env:
+  PROJECT_ID: slabspro-slabsuser30
   SERVICE_NAME: ridgeway-disputes-command-center
   REGION: asia-south1
+  AR_REPO: cloud-run-source-deploy
 
 jobs:
-  test-and-deploy:
+  deploy:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -24,14 +29,13 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
-      - name: Install dependencies & run tests
+      - name: Install dependencies, test, and build
         run: |
           npm ci
           npm test
           npm run build
 
       - name: Authenticate to Google Cloud
-        id: auth
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
@@ -39,14 +43,28 @@ jobs:
       - name: Setup Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
+      - name: Build and push Docker image to Artifact Registry
+        run: |
+          gcloud artifacts repositories describe ${{ env.AR_REPO }} --location=${{ env.REGION }} --project=${{ env.PROJECT_ID }} >/dev/null 2>&1 || \
+            gcloud artifacts repositories create ${{ env.AR_REPO }} --repository-format=docker --location=${{ env.REGION }} --project=${{ env.PROJECT_ID }}
+          IMAGE="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.AR_REPO }}/${{ env.SERVICE_NAME }}:${{ github.sha }}"
+          gcloud auth configure-docker ${{ env.REGION }}-docker.pkg.dev --quiet
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
       - name: Deploy to Cloud Run
         id: deploy
         uses: google-github-actions/deploy-cloudrun@v2
         with:
           service: ${{ env.SERVICE_NAME }}
           region: ${{ env.REGION }}
-          source: .
+          image: ${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.AR_REPO }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
           flags: '--allow-unauthenticated --port=8080'
 
-      - name: Show Service URL
-        run: echo "Deployed URL: ${{ steps.deploy.outputs.url }}"
+      - name: Verify deployed service
+        env:
+          SERVICE_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          test -n "$SERVICE_URL"
+          curl --fail --silent --show-error "$SERVICE_URL" >/dev/null
+          echo "Deployed service: $SERVICE_URL" >> "$GITHUB_STEP_SUMMARY"
