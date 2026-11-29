@@ -1,0 +1,372 @@
+import React, { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  FileWarning,
+  Inbox,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
+import { useAppStore } from '../../state/useAppStore';
+import { evaluateDualClocks, isOnRbiBreachWatchlist } from '../../domain/deadlines';
+import { StatusBadge } from '../../components/StatusBadge';
+import type { DisputeState } from '../../domain/types';
+
+const TERMINAL_STATES: DisputeState[] = [
+  'CLOSED',
+  'DEFLECTED_BY_MERCHANT_CLARITY',
+  'RESOLVED_CREDITED',
+  'RESOLVED_DEBITED',
+  'CUSTOMER_LETTER_SENT',
+];
+
+export const OperationsHomePage: React.FC = () => {
+  const { currentUser, disputes, rules, settings, setSelectedDisputeId } = useAppStore();
+  const navigate = useNavigate();
+
+  const summary = useMemo(() => {
+    const remaining = disputes.filter((d) => !TERMINAL_STATES.includes(d.state));
+    const urgentNetwork: { dispute: (typeof disputes)[number]; clocks: ReturnType<typeof evaluateDualClocks> }[] = [];
+    const rbiWatchlist: { dispute: (typeof disputes)[number]; clocks: ReturnType<typeof evaluateDualClocks> }[] = [];
+
+    let amberCount = 0;
+    let redCount = 0;
+    let missedCount = 0;
+    let t8WatchCount = 0;
+    let t10BreachCount = 0;
+    let t75WatchCount = 0;
+    let t90BreachCount = 0;
+    let zeroLiabilityCount = 0;
+
+    for (const d of remaining) {
+      const c = evaluateDualClocks(d, settings.simulatedNowIso, rules);
+      if (c.networkAlert === 'AMBER') amberCount += 1;
+      if (c.networkAlert === 'RED') redCount += 1;
+      if (c.networkAlert === 'MISSED') missedCount += 1;
+
+      if (c.networkAlert === 'RED' || c.networkAlert === 'MISSED' || c.networkAlert === 'AMBER') {
+        urgentNetwork.push({ dispute: d, clocks: c });
+      }
+
+      if (c.rbiProvisionalCreditWatchlist) t8WatchCount += 1;
+      if (c.rbiProvisionalCreditBreached) t10BreachCount += 1;
+      if (c.rbiResolutionWatchlist) t75WatchCount += 1;
+      if (c.rbiCompensationFlag) t90BreachCount += 1;
+      if (c.reportedWithin3WorkingDays) zeroLiabilityCount += 1;
+
+      if (isOnRbiBreachWatchlist(c)) {
+        rbiWatchlist.push({ dispute: d, clocks: c });
+      }
+    }
+
+    urgentNetwork.sort((a, b) => a.clocks.hoursToCutoff - b.clocks.hoursToCutoff);
+    rbiWatchlist.sort((a, b) => b.clocks.daysSinceRaised - a.clocks.daysSinceRaised);
+
+    const recentEvents = disputes
+      .flatMap((d) =>
+        d.timeline.map((evt) => ({
+          ...evt,
+          caseRef: d.caseRef,
+          disputeId: d.id,
+          merchantName: d.merchantName,
+          amountInr: d.amountInr,
+        }))
+      )
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, 10);
+
+    return {
+      totalDisputes: disputes.length,
+      remainingCount: remaining.length,
+      totalExposureInr: remaining.reduce((s, d) => s + d.amountInr, 0),
+      amberCount,
+      redCount,
+      missedCount,
+      t8WatchCount,
+      t10BreachCount,
+      t75WatchCount,
+      t90BreachCount,
+      zeroLiabilityCount,
+      urgentNetwork: urgentNetwork.slice(0, 8),
+      rbiWatchlist: rbiWatchlist.slice(0, 8),
+      recentEvents,
+    };
+  }, [disputes, rules, settings.simulatedNowIso]);
+
+  const canOpenQueue =
+    currentUser &&
+    ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'COMPLIANCE_REVIEWER'].includes(
+      currentUser.role
+    );
+
+  const openCaseInQueue = (disputeId: string) => {
+    setSelectedDisputeId(disputeId);
+    if (canOpenQueue) {
+      navigate('/queue');
+    } else if (currentUser?.role === 'FRAUD_RISK_ANALYST') {
+      navigate('/fraud');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+            Operations Overview &amp; SLA Command Home
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Remaining open disputes, urgent 17:00 IST network cut-offs, RBI statutory timelines, and
+            live case activity.
+          </p>
+        </div>
+        {canOpenQueue && (
+          <button
+            type="button"
+            onClick={() => navigate('/queue')}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 text-xs font-semibold text-white transition-colors"
+          >
+            <Inbox className="w-3.5 h-3.5" />
+            Open Disputes Queue
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
+      {/* Top Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="text-xs font-medium text-slate-500">Remaining Open Disputes</div>
+          <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+            {summary.remainingCount}
+            <span className="text-xs font-normal text-slate-500 ml-1.5">
+              / {summary.totalDisputes} total
+            </span>
+          </div>
+          <div className="text-xs text-slate-500 mt-1 tabular-nums">
+            Active exposure: ₹{summary.totalExposureInr.toLocaleString('en-IN')}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 shadow-xs">
+          <div className="text-xs font-medium text-red-800 flex items-center gap-1.5">
+            <Clock className="w-3.5 h-3.5 text-red-600" />
+            Urgent Network Cut-Offs
+          </div>
+          <div className="text-2xl font-bold text-red-700 mt-1 tabular-nums">
+            {summary.redCount + summary.missedCount}
+          </div>
+          <div className="text-xs text-red-700/80 mt-1 tabular-nums">
+            {summary.redCount} Red (&le;24h) • {summary.missedCount} Missed • {summary.amberCount} Amber (72h)
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 shadow-xs">
+          <div className="text-xs font-medium text-amber-900 flex items-center gap-1.5">
+            <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
+            RBI T+10 Provisional Credit SLA
+          </div>
+          <div className="text-2xl font-bold text-amber-800 mt-1 tabular-nums">
+            {summary.t8WatchCount + summary.t10BreachCount}
+          </div>
+          <div className="text-xs text-amber-800/80 mt-1 tabular-nums">
+            {summary.t8WatchCount} at T+8 Watchlist • {summary.t10BreachCount} Breached (&gt;10d)
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+            <FileWarning className="w-3.5 h-3.5 text-blue-800" />
+            RBI T+90 Resolution &amp; Zero-Liability
+          </div>
+          <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+            {summary.t75WatchCount + summary.t90BreachCount}
+          </div>
+          <div className="text-xs text-slate-500 mt-1 tabular-nums">
+            {summary.t75WatchCount} at T+75 • {summary.t90BreachCount} Compensation Flag •{' '}
+            {summary.zeroLiabilityCount} &le;3d
+          </div>
+        </div>
+      </div>
+
+      {/* RBI Guidelines Reference Strip */}
+      <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+        <div className="text-xs font-bold uppercase tracking-wider text-blue-900 mb-2.5 flex items-center gap-1.5">
+          <ShieldCheck className="w-4 h-4 text-blue-800" />
+          RBI Statutory Guidelines &amp; Dual-Clock SLA Rules
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-lg bg-white border border-blue-100 p-3">
+            <div className="font-semibold text-slate-900">1. Zero-Liability Window (3 Working Days)</div>
+            <p className="text-slate-600 mt-1">
+              Customer reporting within 3 working days of unauthorised transaction qualifies for
+              zero-liability assessment.
+            </p>
+          </div>
+          <div className="rounded-lg bg-white border border-blue-100 p-3">
+            <div className="font-semibold text-slate-900">2. Shadow Reversal (T+10 Calendar Days)</div>
+            <p className="text-slate-600 mt-1">
+              Provisional credit must be applied within T+10 days of notification. Auto-escalates to
+              Watchlist at T+8 days.
+            </p>
+          </div>
+          <div className="rounded-lg bg-white border border-blue-100 p-3">
+            <div className="font-semibold text-slate-900">3. Final Resolution (T+90 Days) &amp; 17:00 IST</div>
+            <p className="text-slate-600 mt-1">
+              Cases unresolved at T+75 escalate; T+90 breach triggers statutory compensation flag.
+              Network batch cut-off is 17:00 IST daily.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Urgent Deadlines + RBI Watchlist */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Urgent Network Cut-Offs */}
+        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-red-600" />
+              Urgent Network Deadlines (17:00 IST Cut-Off)
+            </h2>
+            <span className="text-xs text-slate-500">Top {summary.urgentNetwork.length}</span>
+          </div>
+          {summary.urgentNetwork.length === 0 ? (
+            <div className="text-xs text-slate-500 py-6 text-center">
+              No Amber, Red, or Missed network deadlines right now.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {summary.urgentNetwork.map(({ dispute: d, clocks: c }) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => openCaseInQueue(d.id)}
+                  className="w-full py-2.5 px-2 -mx-2 rounded-md hover:bg-slate-50 flex items-center justify-between gap-3 text-left transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono font-semibold text-blue-800">{d.caseRef}</span>
+                      <span className="text-[11px] font-medium text-slate-500">{d.network}</span>
+                      <StatusBadge state={d.state} />
+                    </div>
+                    <div className="text-xs text-slate-700 truncate mt-0.5">
+                      {d.merchantName} • {d.customerName}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-xs font-bold text-slate-900 tabular-nums">
+                      ₹{d.amountInr.toLocaleString('en-IN')}
+                    </div>
+                    <div
+                      className={`text-[11px] font-semibold tabular-nums ${
+                        c.networkAlert === 'MISSED' || c.networkAlert === 'RED'
+                          ? 'text-red-700'
+                          : 'text-amber-700'
+                      }`}
+                    >
+                      {c.hoursToCutoff > 0
+                        ? `${c.hoursToCutoff}h left`
+                        : `Missed (${Math.abs(c.hoursToCutoff)}h)`}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* RBI Statutory Watchlist */}
+        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <ShieldAlert className="w-4 h-4 text-amber-600" />
+              RBI Breach &amp; Watchlist Queue (T+8 / T+75)
+            </h2>
+            <span className="text-xs text-slate-500">Top {summary.rbiWatchlist.length}</span>
+          </div>
+          {summary.rbiWatchlist.length === 0 ? (
+            <div className="text-xs text-slate-500 py-6 text-center flex items-center justify-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              No disputes currently on the RBI Breach Watchlist.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {summary.rbiWatchlist.map(({ dispute: d, clocks: c }) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => openCaseInQueue(d.id)}
+                  className="w-full py-2.5 px-2 -mx-2 rounded-md hover:bg-slate-50 flex items-center justify-between gap-3 text-left transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono font-semibold text-blue-800">{d.caseRef}</span>
+                      <StatusBadge state={d.state} />
+                    </div>
+                    <div className="text-xs text-slate-700 truncate mt-0.5">
+                      {d.merchantName} • Day {Math.round(c.daysSinceRaised)} since raised
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-xs font-bold text-slate-900 tabular-nums">
+                      ₹{d.amountInr.toLocaleString('en-IN')}
+                    </div>
+                    <div className="text-[11px] font-semibold text-amber-800">
+                      {c.rbiCompensationFlag
+                        ? 'T+90 Breached'
+                        : c.rbiProvisionalCreditBreached
+                        ? 'T+10 PC Breached'
+                        : c.rbiProvisionalCreditWatchlist
+                        ? 'T+8 PC Watchlist'
+                        : 'T+75 Resolution Watch'}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Live Timeline Activity Feed */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold text-slate-900">Recent Dispute Timeline Activity</h2>
+          <span className="text-xs text-slate-500">Latest 10 lifecycle events</span>
+        </div>
+        <div className="divide-y divide-slate-100">
+          {summary.recentEvents.map((evt) => (
+            <div
+              key={evt.id}
+              className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+            >
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => openCaseInQueue(evt.disputeId)}
+                  className="font-mono font-semibold text-blue-800 hover:underline"
+                >
+                  {evt.caseRef}
+                </button>
+                <StatusBadge state={evt.toState} />
+                <span className="text-slate-700 truncate">{evt.reason}</span>
+              </div>
+              <div className="text-slate-500 shrink-0 tabular-nums">
+                {evt.actorName} •{' '}
+                {new Date(evt.timestamp).toLocaleString('en-IN', {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};

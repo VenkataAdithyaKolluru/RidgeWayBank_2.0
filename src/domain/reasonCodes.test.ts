@@ -1,0 +1,80 @@
+import { describe, it, expect } from 'vitest';
+import { scoreBacktest, suggestReasonCodeForDispute } from './reasonCodes';
+import type { HistoricalBacktestCase, NetworkRule } from './types';
+
+const RULES: NetworkRule[] = [
+  {
+    id: 'r1',
+    network: 'VISA',
+    reasonCode: '10.4',
+    category: 'FRAUD_UNAUTHORISED',
+    description: 'Other Fraud - Card-Absent Environment',
+    filingWindowDays: 120,
+    requiredEvidence: ['STATEMENT', 'CARD_BLOCK_CONFIRMATION'],
+    representmentWindowDays: 30,
+  },
+  {
+    id: 'r2',
+    network: 'VISA',
+    reasonCode: '13.1',
+    category: 'GOODS_NOT_RECEIVED',
+    description: 'Merchandise/Services Not Received',
+    filingWindowDays: 120,
+    requiredEvidence: ['RECEIPT', 'EMAIL_THREAD'],
+    representmentWindowDays: 30,
+  },
+];
+
+describe('Reason-Code Scoring & Backtest', () => {
+  it('suggests matching reason code and computes backtest lift', () => {
+    const suggestion = suggestReasonCodeForDispute(
+      {
+        network: 'VISA',
+        category: 'GOODS_NOT_RECEIVED',
+        cardInPossession: 'YES',
+        authMethod: '3DS',
+        amountInr: 6500,
+      },
+      RULES
+    );
+    expect(suggestion.reasonCode).toBe('13.1');
+
+    const cases: HistoricalBacktestCase[] = [
+      {
+        id: 'c1',
+        caseRef: 'HIST-01',
+        network: 'VISA',
+        category: 'GOODS_NOT_RECEIVED',
+        amountInr: 8000,
+        merchantCategory: 'Electronics',
+        cardInPossession: 'YES',
+        authMethod: '3DS',
+        humanChosenReasonCode: '10.4',
+        agentSuggestedReasonCode: '13.1',
+        correctReasonCode: '13.1',
+        actualRepresentmentOutcome: 'LOST',
+        lossReason: 'Wrong reason code (filed fraud instead of goods not received)',
+      },
+      {
+        id: 'c2',
+        caseRef: 'HIST-02',
+        network: 'VISA',
+        category: 'FRAUD_UNAUTHORISED',
+        amountInr: 4000,
+        merchantCategory: 'Travel',
+        cardInPossession: 'NO',
+        authMethod: 'CHIP_AND_PIN',
+        humanChosenReasonCode: '10.4',
+        agentSuggestedReasonCode: '10.4',
+        correctReasonCode: '10.4',
+        actualRepresentmentOutcome: 'WON',
+      },
+    ];
+
+    const scorecard = scoreBacktest(cases, RULES);
+    expect(scorecard.humanWins).toBe(1);
+    expect(scorecard.agentWins).toBe(2);
+    expect(scorecard.lossesPreventedCount).toBe(1);
+    expect(scorecard.totalValueSavedInr).toBe(8000);
+  });
+});

@@ -1,0 +1,94 @@
+import React, { useState } from 'react';
+import { CheckCircle2, AlertCircle, Loader2, ChevronDown, ChevronUp, AlertTriangle } from 'lucide-react';
+import type { AgentRun } from '../domain/types';
+
+export const InlineAgentStatus: React.FC<{ run: AgentRun | undefined }> = ({ run }) => {
+  const [expanded, setExpanded] = useState(false);
+
+  if (!run) return null;
+
+  if (run.status === 'RUNNING') {
+    const activeStep = run.steps.find((s) => s.status === 'RUNNING') ?? run.steps[0];
+    return (
+      <div className="flex items-center gap-2 text-[11px] text-blue-800 bg-blue-50/70 border border-blue-200 rounded-md px-2.5 py-1.5">
+        <Loader2 className="w-3 h-3 animate-spin-fast shrink-0" />
+        <span className="font-medium">{run.agentName}:</span>
+        <span className="text-blue-700">{activeStep?.label ?? 'Running…'}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`rounded-md border px-2.5 py-1.5 text-[11px] ${
+        run.status === 'FAILED'
+          ? 'border-red-200 bg-red-50/70 text-red-800'
+          : 'border-slate-200 bg-slate-50/80 text-slate-600'
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {run.status === 'FAILED' ? (
+            <AlertCircle className="w-3 h-3 text-red-600 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+          )}
+          <span className="font-medium text-slate-800">{run.agentName}</span>
+          <span className="text-slate-400">•</span>
+          <span className="truncate">{run.reasoningSummary}</span>
+          {run.criticReview && (
+            <span
+              className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-semibold shrink-0 ${
+                run.criticReview.passed
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : 'bg-amber-100 text-amber-800 border border-amber-200'
+              }`}
+              title={run.criticReview.summary}
+            >
+              Critic {Math.round(run.criticReview.groundednessScore * 100)}%
+              {run.criticReview.fallbackTriggered ? ' (Fallback)' : ''}
+            </span>
+          )}
+          {run.usedFallback && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold shrink-0">
+              <AlertTriangle className="w-2.5 h-2.5" /> Fallback
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-blue-800 hover:underline shrink-0"
+        >
+          {expanded ? 'Hide trace' : 'Trace'}
+          {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+        </button>
+      </div>
+
+      {expanded && (
+        <div className="mt-2 pt-2 border-t border-slate-200 space-y-1.5">
+          <div className="flex flex-wrap gap-1.5">
+            {run.steps.map((s) => (
+              <span
+                key={s.id}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] text-slate-700"
+              >
+                {s.status === 'COMPLETE' && <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />}
+                {s.status === 'FAILED' && <AlertCircle className="w-2.5 h-2.5 text-red-600" />}
+                {s.label}
+              </span>
+            ))}
+            <span className="font-mono text-[10px] text-slate-400 self-center ml-auto">
+              {run.id} • {run.modelUsed}
+            </span>
+          </div>
+          {run.outputs && (
+            <pre className="text-[10px] font-mono bg-white border border-slate-200 rounded p-2 overflow-x-auto text-slate-800">
+              {JSON.stringify(run.outputs, null, 2)}
+            </pre>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

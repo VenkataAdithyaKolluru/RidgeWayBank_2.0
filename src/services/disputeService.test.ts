@@ -1,0 +1,59 @@
+import { describe, it, expect } from 'vitest';
+import { disputeService } from './disputeService';
+import type { Dispute } from '../domain/types';
+
+const BASE_DISPUTE: Dispute = {
+  id: 'dsp_mc_1',
+  caseRef: 'RW-2026-0777',
+  customerId: 'cust_1',
+  customerName: 'Aarav Mehta',
+  transactionId: 'tx_1',
+  tokenisedCard: 'tok_4821_1',
+  maskedPan: '•••• 4821',
+  network: 'VISA',
+  amountInr: 12000,
+  transactionDate: '2026-11-20T10:00:00Z',
+  raisedAt: '2026-11-21T10:00:00Z',
+  reportedWithin3WorkingDays: true,
+  merchantId: 'm_1',
+  merchantName: 'Lakeside Grocers',
+  rawDescriptor: 'LKSIDE GRCR BLR',
+  merchantCity: 'Bengaluru',
+  merchantCategory: 'Groceries',
+  authMethod: '3DS',
+  category: 'GOODS_NOT_RECEIVED',
+  reasonCode: '13.1',
+  reasonCodeDescription: 'Merchandise / Services Not Received',
+  state: 'CATEGORISED',
+  cardInPossession: 'YES',
+  contactedMerchant: true,
+  unrecognisedReason: 'Order never delivered',
+  provisionalCredit: { status: 'NONE', amountInr: 0 },
+  evidence: [],
+  requiredEvidence: ['RECEIPT', 'DELIVERY_PROOF'],
+  humanTouches: 1,
+  agentTouches: 0,
+  missedDeadline: false,
+  writeOffExposureInr: 12000,
+  rbiCompensationFlag: false,
+  deadlineAlerts: [],
+  notes: [],
+  timeline: [],
+  intakeChannel: 'CONTACT_CENTRE',
+  preparedByUserId: 'usr_sup_1',
+};
+
+describe('disputeService Maker-Checker Enforcement', () => {
+  it('rejects self-approval when preparedByUserId equals actorId', async () => {
+    await expect(
+      disputeService.applyProvisionalCreditDecision({
+        dispute: BASE_DISPUTE,
+        actorId: 'usr_sup_1',
+        actorName: 'Vikram Rao',
+        actorRole: 'OPS_SUPERVISOR',
+        requiresSupervisor: true,
+        nowIso: '2026-11-25T10:00:00Z',
+      })
+    ).rejects.toThrow(/Maker-checker violation/i);
+  });
+});

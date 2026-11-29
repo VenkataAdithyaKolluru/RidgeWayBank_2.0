@@ -1,0 +1,290 @@
+import React, { useState } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import {
+  Shield,
+  Clock,
+  Activity,
+  LogOut,
+  Zap,
+  AlertTriangle,
+  LayoutDashboard,
+  Inbox,
+  FileSpreadsheet,
+  Sliders,
+  FileCheck,
+  ShieldAlert,
+  Smartphone,
+  FlaskConical,
+  Menu,
+  X,
+  Home,
+} from 'lucide-react';
+import { DEMO_ACCOUNTS, useAppStore } from '../state/useAppStore';
+import { cardPlatformRateLimiter } from '../services/rateLimiter';
+import { cardPlatformService } from '../services/cardPlatform';
+import type { Role } from '../domain/types';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: React.ReactNode;
+  roles: Role[];
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { to: '/customer', label: 'Customer Portal', icon: <Smartphone className="w-4 h-4" />, roles: ['CUSTOMER'] },
+  { to: '/home', label: 'Operations Home', icon: <Home className="w-4 h-4" />, roles: ['BRANCH_STAFF', 'DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'FRAUD_RISK_ANALYST', 'ADMINISTRATOR'] },
+  { to: '/intake', label: 'Manual Entry', icon: <Inbox className="w-4 h-4" />, roles: ['BRANCH_STAFF'] },
+  { to: '/email-queue', label: 'Email Queue', icon: <FileCheck className="w-4 h-4" />, roles: ['BRANCH_STAFF'] },
+  { to: '/queue', label: 'Disputes Queue', icon: <Inbox className="w-4 h-4" />, roles: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'COMPLIANCE_REVIEWER'] },
+  { to: '/batch', label: 'Daily Batch Exporter', icon: <FileSpreadsheet className="w-4 h-4" />, roles: ['OPS_SUPERVISOR'] },
+  { to: '/governance', label: 'Governance Dashboard', icon: <Shield className="w-4 h-4" />, roles: ['COMPLIANCE_REVIEWER'] },
+  { to: '/compliance', label: 'Locked Templates', icon: <FileCheck className="w-4 h-4" />, roles: ['COMPLIANCE_REVIEWER'] },
+  { to: '/fraud', label: 'Fraud Handoff', icon: <ShieldAlert className="w-4 h-4" />, roles: ['FRAUD_RISK_ANALYST'] },
+  { to: '/backtest', label: 'Backtest (60 Cases)', icon: <FlaskConical className="w-4 h-4" />, roles: ['OPS_SUPERVISOR', 'ADMINISTRATOR'] },
+  { to: '/dashboard', label: 'Business Dashboard', icon: <LayoutDashboard className="w-4 h-4" />, roles: ['EXECUTIVE'] },
+  { to: '/admin', label: 'Admin Command', icon: <Sliders className="w-4 h-4" />, roles: ['ADMINISTRATOR'] },
+];
+
+export const defaultRouteForRole = (role: Role): string => {
+  switch (role) {
+    case 'CUSTOMER':
+      return '/customer';
+    case 'BRANCH_STAFF':
+      return '/intake';
+    case 'DISPUTE_ANALYST':
+    case 'OPS_SUPERVISOR':
+      return '/home';
+    case 'COMPLIANCE_REVIEWER':
+      return '/governance';
+    case 'FRAUD_RISK_ANALYST':
+      return '/fraud';
+    case 'EXECUTIVE':
+      return '/dashboard';
+    case 'ADMINISTRATOR':
+      return '/admin';
+  }
+};
+
+export const AppShell: React.FC = () => {
+  const {
+    currentUser,
+    signInAsRole,
+    signOut,
+    settings,
+    advanceClockHours,
+    resetClock,
+    agentRuns,
+    transactions,
+  } = useAppStore();
+  const navigate = useNavigate();
+  const [telemetry, setTelemetry] = useState(() => cardPlatformRateLimiter.getTelemetry());
+  const [burstNote, setBurstNote] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  if (!currentUser) return null;
+
+  const visibleNav = NAV_ITEMS.filter((n) => n.roles.includes(currentUser.role));
+  const fallbackActive = settings.simulatePrimaryFailure || agentRuns.some((r) => r.usedFallback);
+
+  const handleSimulateBurst = async () => {
+    const res = await cardPlatformService.simulateBurst(25, transactions);
+    setTelemetry(cardPlatformRateLimiter.getTelemetry());
+    setBurstNote(`25 req/s burst: ${res.liveCount} live, ${res.cacheFallbackCount} warehouse cache`);
+    setTimeout(() => setBurstNote(null), 5000);
+  };
+
+  const handleRoleSwitch = (role: Role) => {
+    signInAsRole(role);
+    navigate(defaultRouteForRole(role));
+    setMobileMenuOpen(false);
+  };
+
+  const isCustomer = currentUser.role === 'CUSTOMER';
+  const showClockControls = ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'COMPLIANCE_REVIEWER', 'FRAUD_RISK_ANALYST', 'ADMINISTRATOR'].includes(currentUser.role);
+  const showInfraTelemetry = ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'ADMINISTRATOR'].includes(currentUser.role);
+
+  return (
+    <div className="min-h-screen bg-[#f5f7fa] text-slate-900 flex flex-col lg:flex-row">
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Clean White Enterprise Sidebar */}
+      <aside
+        className={`${
+          mobileMenuOpen ? 'fixed inset-y-0 left-0 z-50 flex' : 'hidden'
+        } lg:flex lg:w-64 lg:flex-col lg:shrink-0 border-r border-slate-200 bg-white`}
+      >
+        <div className="w-64 flex flex-col h-full bg-white">
+          <div className="px-4 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-blue-800 flex items-center justify-center shadow-xs">
+                <Shield className="w-4 h-4 text-white" />
+              </div>
+              <div>
+                <div className="text-sm font-bold tracking-tight text-slate-900">Ridgeway Bank</div>
+                <div className="text-[11px] font-medium text-slate-500">Card Disputes Ops</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="lg:hidden p-1 text-slate-400 hover:text-slate-700"
+              aria-label="Close navigation"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto" aria-label="Role Navigation">
+            {visibleNav.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={() => setMobileMenuOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${
+                    isActive
+                      ? 'bg-blue-50 text-blue-800 border border-blue-200/80'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 border border-transparent'
+                  }`
+                }
+              >
+                {item.icon}
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="p-3 border-t border-slate-200 space-y-2 bg-slate-50/70">
+            <div className="text-xs text-slate-500 px-1">
+              Signed in as <span className="text-slate-900 font-semibold">{currentUser.name}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                signOut();
+                navigate('/');
+              }}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 border border-slate-200/90 shadow-xs transition-all"
+            >
+              <LogOut className="w-3.5 h-3.5 text-slate-500" /> Sign Out
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Header */}
+        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-1.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100"
+              aria-label="Open menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+
+            <label className="flex items-center gap-2 text-xs">
+              <span className="text-slate-500 font-medium hidden sm:inline">Role:</span>
+              <select
+                aria-label="Switch Active Role"
+                value={currentUser.role}
+                onChange={(e) => handleRoleSwitch(e.target.value as Role)}
+                className="rounded-md bg-slate-50 border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-800/20 focus:border-blue-800"
+              >
+                {DEMO_ACCOUNTS.map((acc) => (
+                  <option key={acc.role} value={acc.role}>
+                    {acc.role.replace(/_/g, ' ')} — {acc.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {/* Telemetry & Controls */}
+          <div className="flex flex-wrap items-center gap-2">
+            {showClockControls && (
+              <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-xs">
+                <Clock className="w-3.5 h-3.5 text-blue-800" />
+                <span className="font-mono text-slate-700 tabular-nums">
+                  {new Date(settings.simulatedNowIso).toLocaleString('en-IN', {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => advanceClockHours(24)}
+                  className="ml-1 px-1.5 py-0.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700"
+                  title="Advance simulated clock by 24 hours"
+                >
+                  +24h
+                </button>
+                <button
+                  type="button"
+                  onClick={() => advanceClockHours(72)}
+                  className="px-1.5 py-0.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700"
+                  title="Advance simulated clock by 72 hours"
+                >
+                  +72h
+                </button>
+                <button
+                  type="button"
+                  onClick={resetClock}
+                  className="px-1.5 py-0.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] text-slate-500"
+                >
+                  Reset
+                </button>
+              </div>
+            )}
+
+            {showInfraTelemetry && (
+              <>
+                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-xs">
+                  <Activity className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="text-slate-600 tabular-nums">
+                    10 req/s ({telemetry.acceptedLive} live / {telemetry.fellBackToCache} cache)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSimulateBurst}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-800 text-[11px] font-medium border border-blue-200"
+                  >
+                    <Zap className="w-3 h-3" /> 25 req/s Burst
+                  </button>
+                </div>
+
+                {fallbackActive && (
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-50 border border-amber-200 text-xs font-medium text-amber-800">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> Fallback active
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        </header>
+
+        {burstNote && (
+          <div className="bg-blue-50 border-b border-blue-200 px-4 py-1.5 text-xs text-blue-900">
+            Rate Limiter Telemetry: {burstNote} — excess traffic routed to CloudWarehouseService cache without errors.
+          </div>
+        )}
+
+        <main className={`flex-1 ${isCustomer ? 'px-4 py-4' : 'p-6'} overflow-x-hidden`}>
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+};
