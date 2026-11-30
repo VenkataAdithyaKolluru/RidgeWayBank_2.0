@@ -157,10 +157,33 @@ export const StaffHelpChatbot: React.FC = () => {
         text: 'Maker-Checker & Escalation: Disputes < ₹5,000 with >= 78% confidence can be confirmed by a Dispute Analyst. Cases >= ₹5,000, manual overrides, low confidence, or RBI watchlist cases must be forwarded to Ops Supervisor (and preparedByUserId !== approvedByUserId is enforced).',
       };
     }
+    if (lower.includes('stuck') || lower.includes('next') || lower.includes('what should i do') || lower.includes('how')) {
+      return {
+        id: `m_${Date.now()}`,
+        sender: 'AGENT',
+        text: `Here is your live next step on ${routeInfo.title}: ${routeInfo.summary} Right now there are ${readyCount} READY_TO_FILE, ${queuedCount} QUEUED_FOR_DAILY_BATCH, and ${awaitingCount} AWAITING_CUSTOMER_INFO cases.`,
+        actionLabel: routeInfo.nextLabel,
+        actionRoute: routeInfo.nextRoute,
+      };
+    }
+    if (lower.includes('fraud') || lower.includes('risk') || lower.includes('block')) {
+      return {
+        id: `m_${Date.now()}`,
+        sender: 'AGENT',
+        text: 'Fraud & Guardrail Handling: Fraud Risk Analysts inspect FRAUD_HANDOFF cases and Guardrail-blocked emails on /fraud, where they can Confirm Fraud & Escalate or Clear & Return to Dispute Queue.',
+      };
+    }
+    if (lower.includes('admin') || lower.includes('health') || lower.includes('backtest') || lower.includes('model')) {
+      return {
+        id: `m_${Date.now()}`,
+        sender: 'AGENT',
+        text: 'Admin Governance: Administrators monitor Agent Fleet Health, Human Approval Rates, Critic Pass Rates, Model Fallback, Tracing, and the exclusive 60-Case Backtest Runner.',
+      };
+    }
     return {
       id: `m_${Date.now()}`,
       sender: 'AGENT',
-      text: `[${routeInfo.title}] ${routeInfo.summary}`,
+      text: `[${routeInfo.title}] ${routeInfo.summary} (Live: ${disputes.length} total disputes, ${readyCount} ready to file, ${queuedCount} queued).`,
       actionLabel: routeInfo.nextLabel,
       actionRoute: routeInfo.nextRoute,
     };

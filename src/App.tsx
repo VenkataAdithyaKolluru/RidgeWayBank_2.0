@@ -16,6 +16,7 @@ import { BusinessDashboardPage } from './features/dashboard/BusinessDashboardPag
 import { ArchitectureLivePage } from './features/dashboard/ArchitectureLivePage';
 import { OperationsHomePage } from './features/home/OperationsHomePage';
 import { EmailQueuePage } from './features/intake/EmailQueuePage';
+import { ClarityAgentDashboardPage } from './features/intake/ClarityAgentDashboardPage';
 import { GovernanceDashboardPage } from './features/compliance/GovernanceDashboardPage';
 
 export const App: React.FC = () => {
@@ -41,7 +42,6 @@ export const App: React.FC = () => {
             element={
               <RoleGuard
                 allowedRoles={[
-                  'BRANCH_STAFF',
                   'DISPUTE_ANALYST',
                   'OPS_SUPERVISOR',
                   'FRAUD_RISK_ANALYST',
@@ -49,6 +49,14 @@ export const App: React.FC = () => {
                 ]}
               >
                 <OperationsHomePage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/clarity-agent"
+            element={
+              <RoleGuard allowedRoles={['BRANCH_STAFF']}>
+                <ClarityAgentDashboardPage />
               </RoleGuard>
             }
           />
@@ -125,7 +133,7 @@ export const App: React.FC = () => {
           <Route
             path="/backtest"
             element={
-              <RoleGuard allowedRoles={['OPS_SUPERVISOR', 'ADMINISTRATOR']}>
+              <RoleGuard allowedRoles={['ADMINISTRATOR']}>
                 <BacktestPage />
               </RoleGuard>
             }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BarChart,
@@ -11,11 +11,9 @@ import {
   Line,
   CartesianGrid,
 } from 'recharts';
-import { TrendingDown, TrendingUp, ShieldCheck, Sparkles, Loader2 } from 'lucide-react';
+import { TrendingDown, TrendingUp, ShieldCheck } from 'lucide-react';
 import { useAppStore } from '../../state/useAppStore';
 import { evaluateDualClocks, isOnRbiBreachWatchlist } from '../../domain/deadlines';
-import { agentRunner } from '../../services/agentRunner';
-import { InlineAgentStatus } from '../../components/InlineAgentStatus';
 import type { CardNetwork } from '../../domain/types';
 
 const NETWORKS: CardNetwork[] = ['VISA', 'MASTERCARD', 'RUPAY', 'AMEX'];
@@ -30,10 +28,7 @@ export const BusinessDashboardPage: React.FC = () => {
     agents,
     agentRuns,
     traces,
-    upsertAgentRun,
   } = useAppStore();
-
-  const [execBriefLoading, setExecBriefLoading] = useState(false);
 
   const totalTouches = disputes.reduce((s, d) => s + d.humanTouches, 0);
   const avgHumanTouches = disputes.length
@@ -153,26 +148,6 @@ export const BusinessDashboardPage: React.FC = () => {
       ? Number(((totalMissedExposureInr / totalPortfolioExposureInr) * 100).toFixed(1))
       : 0;
 
-  const handleRunExecutiveBrief = async () => {
-    if (execBriefLoading) return;
-    setExecBriefLoading(true);
-    try {
-      const agent = agents.find((a) => a.id === 'reason_code_agent')!;
-      const topAtRisk = disputes.find((d) => d.missedDeadline || d.deadlineAlerts.includes('RED')) ?? disputes[0];
-      await agentRunner.runAgent({
-        agent,
-        dispute: topAtRisk,
-        rules,
-        settings,
-        callbacks: { onUpdate: upsertAgentRun },
-      });
-    } finally {
-      setExecBriefLoading(false);
-    }
-  };
-
-  const latestExecRun = agentRuns[0];
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -185,22 +160,7 @@ export const BusinessDashboardPage: React.FC = () => {
             {disputes.length} synthetic cohort disputes in live state.
           </p>
         </div>
-        <button
-          type="button"
-          disabled={execBriefLoading}
-          onClick={handleRunExecutiveBrief}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-xs font-semibold text-white transition-colors"
-        >
-          {execBriefLoading ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin-fast" />
-          ) : (
-            <Sparkles className="w-3.5 h-3.5" />
-          )}
-          Run Critic-Verified Risk Brief
-        </button>
       </div>
-
-      {latestExecRun && <InlineAgentStatus run={latestExecRun} />}
 
       {/* Executive Agentic System Picture */}
       <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 flex flex-wrap items-center justify-between gap-3">

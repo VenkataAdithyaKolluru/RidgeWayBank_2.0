@@ -382,11 +382,11 @@ export const EmailQueuePage: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
             <Inbox className="w-5 h-5 text-blue-800" />
-            Branch Email &amp; Customer Clarity Hub
+            Branch Auto-Intake Hub
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Automated Guardrail + Intake + Critic routing (&ge;90% Final Approve vs &lt;90% Review)
-            and Customer Clarity Agent verification dashboard.
+            Automated Guardrail + Intake + Critic pipeline (&ge;90% High Confidence Accept vs
+            &lt;90% Review) for incoming emails and customer-confirmed disputes.
           </p>
         </div>
 

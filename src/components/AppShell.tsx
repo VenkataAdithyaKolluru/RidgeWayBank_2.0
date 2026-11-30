@@ -34,15 +34,16 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/customer', label: 'Customer Portal', icon: <Smartphone className="w-4 h-4" />, roles: ['CUSTOMER'] },
-  { to: '/home', label: 'Operations Home', icon: <Home className="w-4 h-4" />, roles: ['BRANCH_STAFF', 'DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'FRAUD_RISK_ANALYST', 'ADMINISTRATOR'] },
+  { to: '/home', label: 'Operations Home', icon: <Home className="w-4 h-4" />, roles: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'FRAUD_RISK_ANALYST', 'ADMINISTRATOR'] },
+  { to: '/clarity-agent', label: 'Clarity Agent Hub', icon: <Shield className="w-4 h-4" />, roles: ['BRANCH_STAFF'] },
   { to: '/intake', label: 'Manual Entry', icon: <Inbox className="w-4 h-4" />, roles: ['BRANCH_STAFF'] },
-  { to: '/email-queue', label: 'Email Queue', icon: <FileCheck className="w-4 h-4" />, roles: ['BRANCH_STAFF'] },
+  { to: '/email-queue', label: 'Auto-Intake', icon: <FileCheck className="w-4 h-4" />, roles: ['BRANCH_STAFF'] },
   { to: '/queue', label: 'Disputes Queue', icon: <Inbox className="w-4 h-4" />, roles: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'COMPLIANCE_REVIEWER'] },
   { to: '/batch', label: 'Daily Batch Exporter', icon: <FileSpreadsheet className="w-4 h-4" />, roles: ['OPS_SUPERVISOR'] },
   { to: '/governance', label: 'Governance Dashboard', icon: <Shield className="w-4 h-4" />, roles: ['COMPLIANCE_REVIEWER'] },
   { to: '/compliance', label: 'Locked Templates', icon: <FileCheck className="w-4 h-4" />, roles: ['COMPLIANCE_REVIEWER'] },
   { to: '/fraud', label: 'Fraud Handoff', icon: <ShieldAlert className="w-4 h-4" />, roles: ['FRAUD_RISK_ANALYST'] },
-  { to: '/backtest', label: 'Backtest (60 Cases)', icon: <FlaskConical className="w-4 h-4" />, roles: ['OPS_SUPERVISOR', 'ADMINISTRATOR'] },
+  { to: '/backtest', label: 'Backtest (60 Cases)', icon: <FlaskConical className="w-4 h-4" />, roles: ['ADMINISTRATOR'] },
   { to: '/dashboard', label: 'Business Dashboard', icon: <LayoutDashboard className="w-4 h-4" />, roles: ['EXECUTIVE'] },
   { to: '/architecture', label: 'Live Architecture', icon: <Activity className="w-4 h-4" />, roles: ['EXECUTIVE', 'ADMINISTRATOR'] },
   { to: '/admin', label: 'Admin Command', icon: <Sliders className="w-4 h-4" />, roles: ['ADMINISTRATOR'] },
@@ -53,7 +54,7 @@ export const defaultRouteForRole = (role: Role): string => {
     case 'CUSTOMER':
       return '/customer';
     case 'BRANCH_STAFF':
-      return '/intake';
+      return '/clarity-agent';
     case 'DISPUTE_ANALYST':
     case 'OPS_SUPERVISOR':
       return '/home';

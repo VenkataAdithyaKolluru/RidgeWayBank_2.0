@@ -129,7 +129,6 @@ export const DisputesQueuePage: React.FC = () => {
   const [actionMsg, setActionMsg] = useState<{ type: 'OK' | 'ERR'; text: string } | null>(null);
   const [loadingAgent, setLoadingAgent] = useState<string | null>(null);
   const [loadingPC, setLoadingPC] = useState(false);
-  const [loadingReply, setLoadingReply] = useState(false);
   const [editingDraft, setEditingDraft] = useState(false);
   const [draftText, setDraftText] = useState('');
   const [editingClarity, setEditingClarity] = useState(false);
@@ -307,46 +306,6 @@ export const DisputesQueuePage: React.FC = () => {
       verified: true,
     });
     showMsg('OK', `Attached ${type} to ${selected.caseRef}.`);
-  };
-
-  const handleSimulateCustomerReply = async () => {
-    if (!selected || loadingReply) return;
-    setLoadingReply(true);
-    try {
-      const evidenceAgent = agents.find((a) => a.id === 'evidence_agent')!;
-      const run = await agentRunner.runAgent({
-        agent: evidenceAgent,
-        dispute: selected,
-        rawText: `Customer reply for ${selected.caseRef}: Attached requested ${missingEvidence[0] ?? 'RECEIPT'} document.`,
-        rules,
-        settings,
-        callbacks: { onUpdate: upsertAgentRun },
-      });
-      const typeToAttach: EvidenceType = missingEvidence[0] ?? 'RECEIPT';
-      attachEvidenceToDispute(selected.id, {
-        id: `ev_reply_${Date.now()}`,
-        type: typeToAttach,
-        name: `customer_reply_${typeToAttach.toLowerCase()}.pdf`,
-        uploadedAt: settings.simulatedNowIso,
-        uploadedBy: selected.customerName,
-        previewText: `Customer email reply attachment (${typeToAttach}) verified by Evidence Agent.`,
-        verified: true,
-      });
-      logRepeatContact(
-        selected.id,
-        'EMAIL',
-        `Customer reply attached ${typeToAttach} for missing-info request`
-      );
-      transitionDisputeState(
-        selected.id,
-        'EVIDENCE_GATHERING',
-        `Customer replied with ${typeToAttach}; Guardrail & Evidence Agent verified`,
-        run.id
-      );
-      showMsg('OK', `Customer reply threaded; returned to EVIDENCE_GATHERING.`);
-    } finally {
-      setLoadingReply(false);
-    }
   };
 
   const handleTransition = useCallback(
@@ -894,15 +853,11 @@ export const DisputesQueuePage: React.FC = () => {
                   </ActionBtn>
                 )}
 
-              {selected.state === 'AWAITING_CUSTOMER_INFO' && canManageLifecycle && (
-                <ActionBtn
-                  onClick={handleSimulateCustomerReply}
-                  loading={loadingReply}
-                  variant="warning"
-                  icon={<Mail className="w-3.5 h-3.5" />}
-                >
-                  Simulate Customer Email Reply with Attachment
-                </ActionBtn>
+              {selected.state === 'AWAITING_CUSTOMER_INFO' && (
+                <div className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+                  Awaiting customer upload via Customer Portal Notification. Any attached evidence
+                  is automatically checked by the Evidence Agent.
+                </div>
               )}
             </div>
 
@@ -1055,7 +1010,7 @@ export const DisputesQueuePage: React.FC = () => {
                         variant="cyan"
                         icon={<CheckCircle2 className="w-3.5 h-3.5" />}
                       >
-                        Confirm READY TO FILE
+                        Approve &amp; Forward to Ops Supervisor
                       </ActionBtn>
                       {!evidenceComplete && (
                         <ActionBtn
@@ -1076,12 +1031,14 @@ export const DisputesQueuePage: React.FC = () => {
                   {selected.state === 'READY_TO_FILE' && (
                     <ActionBtn
                       onClick={() =>
-                        handleTransition('QUEUED_FOR_DAILY_BATCH', 'Queued for 17:00 IST bulk batch')
+                        handleTransition('QUEUED_FOR_DAILY_BATCH', 'Agentic Supervisor Approve & Queued for 17:00 IST Batch')
                       }
                       variant="teal"
                       icon={<ArrowRight className="w-3.5 h-3.5" />}
                     >
-                      Queue for Daily Batch
+                      {currentUser.role === 'OPS_SUPERVISOR'
+                        ? 'Agentic Approve & Send to Batch'
+                        : 'Queue for Daily Batch'}
                     </ActionBtn>
                   )}
                   {selected.state === 'FILED_WITH_NETWORK' && (

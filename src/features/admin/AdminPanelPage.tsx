@@ -43,6 +43,7 @@ type AdminTab =
 export const AdminPanelPage: React.FC = () => {
   const {
     agents,
+    agentRuns,
     toggleAgentEnabled,
     prompts,
     addPromptDraft,
@@ -187,9 +188,69 @@ export const AdminPanelPage: React.FC = () => {
         ))}
       </div>
 
-      {/* 1. AGENT REGISTRY */}
+      {/* 1. AGENT REGISTRY & HEALTH */}
       {tab === 'AGENTS' && (
         <div className="space-y-4">
+          {(() => {
+            const reviewed = disputes.filter(
+              (d) =>
+                d.aiRecommendation &&
+                ['ACCEPTED', 'EDITED', 'REJECTED'].includes(d.aiRecommendation.status)
+            );
+            const accepted = reviewed.filter((d) => d.aiRecommendation?.status === 'ACCEPTED').length;
+            const approvalPct = reviewed.length
+              ? Math.round((accepted / reviewed.length) * 100)
+              : 0;
+            const criticRuns = agentRuns.filter((r) => r.criticReview);
+            const criticPassPct = criticRuns.length
+              ? Math.round(
+                  (criticRuns.filter((r) => r.criticReview?.passed).length / criticRuns.length) *
+                    100
+                )
+              : 100;
+            const blockedRuns = traces.filter((t) => t.status === 'BLOCKED').length;
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+                  <div className="text-[11px] font-medium text-emerald-800">Agent Fleet Health</div>
+                  <div className="text-xl font-bold text-emerald-700 mt-0.5 tabular-nums">
+                    {agents.filter((a) => a.enabled).length} / {agents.length} Active
+                  </div>
+                  <div className="text-[11px] text-emerald-700/80">
+                    All enabled agents operational
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                  <div className="text-[11px] font-medium text-slate-500">Human Approval Rate</div>
+                  <div className="text-xl font-bold text-blue-800 mt-0.5 tabular-nums">
+                    {approvalPct}%
+                  </div>
+                  <div className="text-[11px] text-slate-500 tabular-nums">
+                    {accepted} accepted / {reviewed.length} reviewed
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                  <div className="text-[11px] font-medium text-slate-500">Critic Validation Rate</div>
+                  <div className="text-xl font-bold text-slate-900 mt-0.5 tabular-nums">
+                    {criticPassPct}%
+                  </div>
+                  <div className="text-[11px] text-slate-500 tabular-nums">
+                    {criticRuns.length} Critic evaluations
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                  <div className="text-[11px] font-medium text-slate-500">Guardrail Blocks</div>
+                  <div className="text-xl font-bold text-red-700 mt-0.5 tabular-nums">
+                    {blockedRuns}
+                  </div>
+                  <div className="text-[11px] text-slate-500 tabular-nums">
+                    {traces.length} total gateway traces
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs text-slate-500">
               Every LLM call goes through BankAIGateway with explicit tool allowlists.

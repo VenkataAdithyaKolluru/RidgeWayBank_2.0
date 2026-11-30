@@ -310,13 +310,25 @@ export const BatchExporterPage: React.FC = () => {
               Ready to Queue ({selectedReady.length})
             </h2>
             {selectedReady.length > 0 && (
-              <button
-                type="button"
-                onClick={handleQueueAllReady}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold"
-              >
-                <PlusCircle className="w-3 h-3" /> Queue All Ready
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleQueueAllReady}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold"
+                >
+                  <PlusCircle className="w-3 h-3" /> Queue All Ready
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleQueueAllReady();
+                    setTimeout(() => handleExport(selectedNetwork), 50);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-800 hover:bg-blue-900 text-white text-[11px] font-semibold"
+                >
+                  <FileSpreadsheet className="w-3 h-3" /> 1-Click Stage &amp; Export
+                </button>
+              </div>
             )}
           </div>
 

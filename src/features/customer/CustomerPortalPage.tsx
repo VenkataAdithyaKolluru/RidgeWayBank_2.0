@@ -35,6 +35,7 @@ export const CustomerPortalPage: React.FC = () => {
     deflectByMerchantClarity,
     attachClarityPacket,
     respondToClarityPacket,
+    attachEvidenceToDispute,
     raiseDispute,
     agents,
     rules,
@@ -675,31 +676,70 @@ export const CustomerPortalPage: React.FC = () => {
                     </div>
 
                     {d.clarityPacket.customerDecision === 'PENDING' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            respondToClarityPacket(d.id, 'APPROVED_RECOGNISED');
-                            setBannerMsg(
-                              `Payment at ${d.clarityPacket!.brandName} approved as recognised. ${d.caseRef} closed.`
-                            );
-                          }}
-                          className="py-2 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white"
-                        >
-                          I Recognise &amp; Approve Payment
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            respondToClarityPacket(d.id, 'REJECTED_DISPUTED');
-                            setBannerMsg(
-                              `Dispute ${d.caseRef} confirmed and routed to Branch/Dispute Analyst.`
-                            );
-                          }}
-                          className="py-2 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-semibold text-white"
-                        >
-                          I Reject — Confirm Dispute
-                        </button>
+                      <div className="space-y-2.5">
+                        {d.requiredEvidence.some(
+                          (req) => !d.evidence.some((e) => e.type === req)
+                        ) && (
+                          <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="text-amber-900">
+                              <span className="font-semibold">Documentation Needed:</span>{' '}
+                              {d.requiredEvidence
+                                .filter((req) => !d.evidence.some((e) => e.type === req))
+                                .join(', ')}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const missingType =
+                                  d.requiredEvidence.find(
+                                    (req) => !d.evidence.some((e) => e.type === req)
+                                  ) ?? 'RECEIPT';
+                                attachEvidenceToDispute(d.id, {
+                                  id: `ev_cust_notif_${Date.now()}`,
+                                  type: missingType,
+                                  name: `synthetic_${missingType.toLowerCase()}.pdf`,
+                                  uploadedAt: settings.simulatedNowIso,
+                                  uploadedBy: currentUser?.name ?? 'Customer',
+                                  previewText: `Synthetic ${missingType} uploaded via Customer Clarity Notification`,
+                                  verified: true,
+                                });
+                                setBannerMsg(
+                                  `Uploaded synthetic ${missingType} document for ${d.caseRef}.`
+                                );
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-700 hover:bg-amber-800 text-white text-[11px] font-semibold"
+                            >
+                              <Upload className="w-3 h-3" /> Upload Synthetic Document
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              respondToClarityPacket(d.id, 'APPROVED_RECOGNISED');
+                              setBannerMsg(
+                                `Payment at ${d.clarityPacket!.brandName} approved as recognised. ${d.caseRef} closed (DEFLECTED_BY_MERCHANT_CLARITY).`
+                              );
+                            }}
+                            className="py-2 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white"
+                          >
+                            I Recognise &amp; Approve Payment
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              respondToClarityPacket(d.id, 'REJECTED_DISPUTED');
+                              setBannerMsg(
+                                `Dispute ${d.caseRef} confirmed and moved forward to Auto-Intake & Dispute Analyst.`
+                              );
+                            }}
+                            className="py-2 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-semibold text-white"
+                          >
+                            I Reject — Move Dispute Forward
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
