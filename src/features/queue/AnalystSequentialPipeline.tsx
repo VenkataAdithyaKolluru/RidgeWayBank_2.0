@@ -339,9 +339,12 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
             <Bot className="w-4 h-4 text-blue-800" /> Stage 4: Reason-Code Auto-Apply &amp;
             Supervisor Handoff
           </div>
-          {badgeFor(s4)}
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold">
+            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+            {s4.status === 'RUNNING' ? 'Applying...' : 'Auto-Applied'}
+          </span>
         </div>
-        <p className="text-xs text-slate-700">{s4.summary ?? 'Waiting for Stage 3...'}</p>
+        <p className="text-xs text-slate-700">{s4.summary ?? 'Applying best matching reason code...'}</p>
         {(() => {
           const sug = suggestReasonCodeForDispute(
             {
@@ -378,23 +381,12 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
           );
         })()}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          {s4.status === 'LOW_CONF' && (
-            <button
-              type="button"
-              onClick={() =>
-                onSentToReview(dispute.id, s4.summary ?? 'Low reason-code Critic score')
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
-            >
-              <Send className="w-3.5 h-3.5" /> Send to Review Queue (&lt;90%)
-            </button>
-          )}
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
           <button
             type="button"
             disabled={runningAll}
             onClick={handleForward}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-white text-xs font-semibold ml-auto"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-white text-xs font-semibold"
           >
             Confirm Categorisation &amp; Forward to Operations Supervisor
             <ArrowRight className="w-3.5 h-3.5" />

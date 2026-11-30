@@ -142,7 +142,7 @@ export const DisputesQueuePage: React.FC = () => {
     const analystStates = ['RAISED', 'CATEGORISED', 'EVIDENCE_GATHERING', 'AWAITING_CUSTOMER_INFO'];
     const seenRefs = new Set<string>();
 
-    return disputes.filter((d) => {
+    const list = disputes.filter((d) => {
       if (seenRefs.has(d.caseRef)) return false;
       seenRefs.add(d.caseRef);
 
@@ -172,7 +172,8 @@ export const DisputesQueuePage: React.FC = () => {
           return (
             clocks.networkAlert === 'AMBER' ||
             clocks.networkAlert === 'RED' ||
-            clocks.networkAlert === 'MISSED'
+            clocks.networkAlert === 'MISSED' ||
+            isOnRbiBreachWatchlist(clocks)
           );
         case 'AWAITING_INFO':
           return d.state === 'AWAITING_CUSTOMER_INFO';
@@ -182,6 +183,22 @@ export const DisputesQueuePage: React.FC = () => {
           return isAnalyst ? !reviewQueueIds.includes(d.id) : true;
       }
     });
+
+    if (isAnalyst && filter === 'ALL') {
+      const passesAll = list.filter(
+        (d) => isEvidenceComplete(d) && d.amountInr <= 45000
+      );
+      const hasIssue = list.filter(
+        (d) => !isEvidenceComplete(d) || d.amountInr > 45000
+      );
+      const top3Pass = passesAll.slice(0, 3);
+      const next2Issue = hasIssue.slice(0, 2);
+      const usedIds = new Set([...top3Pass, ...next2Issue].map((d) => d.id));
+      const rest = list.filter((d) => !usedIds.has(d.id));
+      return [...top3Pass, ...next2Issue, ...rest];
+    }
+
+    return list;
   }, [disputes, filter, search, settings.simulatedNowIso, rules, currentUser?.role, reviewQueueIds]);
 
   const selected = filtered.find((d) => d.id === selectedDisputeId) ?? filtered[0] ?? null;
@@ -417,16 +434,14 @@ export const DisputesQueuePage: React.FC = () => {
             ? ([
                 ['ALL', 'Analyst Queue'],
                 ['REVIEW_QUEUE', `Review Queue (${reviewQueueIds.length})`],
-                ['AWAITING_INFO', 'Awaiting Info'],
-                ['DEADLINE_ALERTS', 'Amber / Red'],
+                ['DEADLINE_ALERTS', 'Urgent'],
                 ['RBI_WATCHLIST', 'RBI Watchlist'],
               ] as [QueueFilter, string][])
             : ([
                 ['ALL', 'All'],
                 ['NEEDS_PC', 'Needs PC'],
                 ['RBI_WATCHLIST', 'RBI Watchlist'],
-                ['DEADLINE_ALERTS', 'Amber / Red'],
-                ['AWAITING_INFO', 'Awaiting Info'],
+                ['DEADLINE_ALERTS', 'Urgent'],
                 ['READY_TO_FILE', 'Ready / Queued'],
                 ['REVIEW_QUEUE', `Review Queue (${reviewQueueIds.length})`],
               ] as [QueueFilter, string][])
@@ -465,7 +480,7 @@ export const DisputesQueuePage: React.FC = () => {
                   <span className="text-xs font-mono font-semibold text-blue-800">
                     {d.caseRef} • {d.network}
                   </span>
-                  <StatusBadge state={d.state} />
+                  {currentUser.role !== 'DISPUTE_ANALYST' && <StatusBadge state={d.state} />}
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="font-semibold text-slate-900 truncate">{d.merchantName}</span>
