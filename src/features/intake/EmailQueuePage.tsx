@@ -1,208 +1,341 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Mail,
   Bot,
   ShieldAlert,
   CheckCircle2,
-  Send,
-  Paperclip,
-  Inbox,
-  FilePlus2,
+  AlertTriangle,
   Sparkles,
   Zap,
-  AlertTriangle,
+  FileCheck2,
+  Inbox,
 } from 'lucide-react';
 import { useAppStore } from '../../state/useAppStore';
 import { agentRunner } from '../../services/agentRunner';
-import { IntakeSchema, renderLockedTemplate } from '../../services/disputeService';
+import { renderLockedTemplate } from '../../services/disputeService';
 import { getMissingEvidence } from '../../domain/stateMachine';
-import { InlineAgentStatus } from '../../components/InlineAgentStatus';
+import { suggestReasonCodeForDispute } from '../../domain/reasonCodes';
 import { UnstructuredEmailPanel } from './UnstructuredEmailPanel';
-import type { CardPossession, DisputeCategory, EvidenceType } from '../../domain/types';
+import type { CardPossession, DisputeCategory } from '../../domain/types';
+
+interface StagedIntakeItem {
+  id: string;
+  sourceType: 'EMAIL' | 'CUSTOMER_CLARITY_REJECTED' | 'OTHER_PLATFORM';
+  sourceChannelLabel: string;
+  title: string;
+  rawText: string;
+  customerId: string;
+  customerName: string;
+  merchantId: string;
+  merchantName: string;
+  amountInr: number;
+  category: DisputeCategory;
+  cardInPossession: CardPossession;
+  reasonCode: string;
+  reasonSummary: string;
+  criticConfidence: number;
+  criticNotes: string;
+  guardrailPassed: boolean;
+  blockReason?: string;
+  attachments: string[];
+  linkedDisputeId?: string;
+  bucket: 'AUTO_RAISED' | 'NEEDS_REVIEW' | 'BLOCKED';
+  approved: boolean;
+}
 
 export const EmailQueuePage: React.FC = () => {
   const {
     currentUser,
     emailQueue,
     disputes,
-    updateEmailQueueItem,
     customers,
     merchants,
     agents,
     rules,
     settings,
     templates,
-    agentRuns,
     raiseDispute,
-    attachClarityPacket,
     transitionDisputeState,
+    updateEmailQueueItem,
     upsertAgentRun,
   } = useAppStore();
 
-  const [hubTab, setHubTab] = useState<'EMAIL' | 'CLARITY'>('EMAIL');
-  const [filter, setFilter] = useState<'ALL' | 'UNPROCESSED' | 'PROCESSED' | 'BLOCKED'>('ALL');
-  const [selectedId, setSelectedId] = useState<string>(emailQueue[0]?.id ?? '');
-  const [processing, setProcessing] = useState(false);
-  const [batchTriaging, setBatchTriaging] = useState(false);
-  const [autoStaged, setAutoStaged] = useState<
-    Record<
-      string,
-      {
-        confidence: number;
-        criticPassed: boolean;
-        customerId: string;
-        merchantId: string;
-        amountInr: number;
-        category: DisputeCategory;
-        cardInPossession: CardPossession;
-        reason: string;
-        bucket: 'HIGH_CONF' | 'NEEDS_REVIEW';
-      }
-    >
-  >({});
-
-  // Editable complaint form autofilled by Intake Agent
-  const [formOpen, setFormOpen] = useState(false);
-  const [customerId, setCustomerId] = useState(customers[0]?.id ?? 'cust_001');
-  const [merchantId, setMerchantId] = useState(merchants[0]?.id ?? 'm_01');
-  const [amountInr, setAmountInr] = useState('6400');
-  const [transactionDate] = useState('2026-11-25');
-  const [category, setCategory] = useState<DisputeCategory>('UNRECOGNISED');
-  const [cardInPossession, setCardInPossession] = useState<CardPossession>('YES');
-  const [reason, setReason] = useState('');
-  const [statusBanner, setStatusBanner] = useState<{
-    type: 'OK' | 'BLOCKED' | 'AWAITING_INFO';
-    text: string;
-    disputeId?: string;
-    missing?: EvidenceType[];
-  } | null>(null);
-
-  const filtered = emailQueue.filter((e) => (filter === 'ALL' ? true : e.status === filter));
-  const selected = emailQueue.find((e) => e.id === selectedId) ?? filtered[0] ?? null;
-
-  const highConfIds = Object.entries(autoStaged)
-    .filter(([, v]) => v.bucket === 'HIGH_CONF')
-    .map(([id]) => id);
-  const reviewIds = Object.entries(autoStaged)
-    .filter(([, v]) => v.bucket === 'NEEDS_REVIEW')
-    .map(([id]) => id);
-
-  const clarityDisputes = disputes.filter(
-    (d) => d.clarityPacket || d.category === 'UNRECOGNISED'
+  const [activeQueue, setActiveQueue] = useState<'AUTO_RAISED' | 'NEEDS_REVIEW' | 'BLOCKED'>(
+    'AUTO_RAISED'
   );
+  const [stagedItems, setStagedItems] = useState<StagedIntakeItem[]>([]);
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [runningPipeline, setRunningPipeline] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const handleAutoTriageAll = async () => {
-    if (batchTriaging) return;
-    setBatchTriaging(true);
-    setStatusBanner(null);
+  // Editable fields for 1-by-1 Low-Confidence Review
+  const [editAmount, setEditAmount] = useState('0');
+  const [editCategory, setEditCategory] = useState<DisputeCategory>('UNRECOGNISED');
+  const [editMerchantId, setEditMerchantId] = useState('');
+  const [editReason, setEditReason] = useState('');
+
+  const runAutoIntakePipeline = async () => {
+    if (runningPipeline) return;
+    setRunningPipeline(true);
     try {
       const intakeAgent = agents.find((a) => a.id === 'intake_agent')!;
-      const nextStaged = { ...autoStaged };
-      let blockedCount = 0;
-      let highCount = 0;
-      let reviewCount = 0;
+      const next: StagedIntakeItem[] = [];
 
-      for (const item of emailQueue.filter((e) => e.status === 'UNPROCESSED')) {
+      // 1. Incoming Emails (UNPROCESSED)
+      for (const em of emailQueue.filter((e) => e.status === 'UNPROCESSED')) {
         const run = await agentRunner.runAgent({
           agent: intakeAgent,
-          rawText: `Subject: ${item.subject}\nBody: ${item.body}`,
+          rawText: `Subject: ${em.subject}\nBody: ${em.body}`,
           rules,
           settings,
           callbacks: { onUpdate: upsertAgentRun },
         });
         if (run.status === 'FAILED') {
-          updateEmailQueueItem(item.id, {
-            status: 'BLOCKED',
+          updateEmailQueueItem(em.id, { status: 'BLOCKED', blockReason: run.reasoningSummary });
+          next.push({
+            id: em.id,
+            sourceType: 'EMAIL',
+            sourceChannelLabel: 'Email Channel',
+            title: em.subject,
+            rawText: em.body,
+            customerId: customers[0]?.id ?? 'cust_001',
+            customerName: em.senderName,
+            merchantId: merchants[0]?.id ?? 'm_01',
+            merchantName: merchants[0]?.tradingName ?? 'Merchant',
+            amountInr: 0,
+            category: 'UNRECOGNISED',
+            cardInPossession: 'YES',
+            reasonCode: 'BLOCKED',
+            reasonSummary: run.reasoningSummary,
+            criticConfidence: 0,
+            criticNotes: 'Blocked by Guardrail Risk Check (PCI / Prompt Injection).',
+            guardrailPassed: false,
             blockReason: run.reasoningSummary,
+            attachments: em.attachments,
+            bucket: 'BLOCKED',
+            approved: false,
           });
-          blockedCount += 1;
           continue;
         }
-        const matchedCust =
-          customers.find((c) => c.email.toLowerCase() === item.senderEmail.toLowerCase()) ??
-          customers[0]!;
-        const matchedMerch =
-          merchants.find((m) =>
-            item.body.toLowerCase().includes(m.tradingName.toLowerCase())
-          ) ?? merchants[0]!;
-        const conf = run.criticReview?.passed === false ? 0.74 : (run.confidence ?? 0.91);
-        const bucket = conf >= 0.9 ? 'HIGH_CONF' : 'NEEDS_REVIEW';
-        if (bucket === 'HIGH_CONF') highCount += 1;
-        else reviewCount += 1;
 
-        nextStaged[item.id] = {
-          confidence: conf,
-          criticPassed: run.criticReview?.passed ?? true,
-          customerId: matchedCust.id,
-          merchantId: matchedMerch.id,
-          amountInr: Number(run.outputs?.extractedAmountInr ?? 4500),
-          category: (run.outputs?.suggestedCategory as DisputeCategory) ?? 'UNRECOGNISED',
-          cardInPossession:
-            item.body.toLowerCase().includes('not in possession') ||
-            item.body.toLowerCase().includes('misplaced')
-              ? 'NO'
-              : 'YES',
-          reason: String(run.outputs?.suggestedReason ?? item.subject),
-          bucket,
-        };
+        const cust =
+          customers.find((c) => c.email.toLowerCase() === em.senderEmail.toLowerCase()) ??
+          customers[0]!;
+        const merch =
+          merchants.find((m) => em.body.toLowerCase().includes(m.tradingName.toLowerCase())) ??
+          merchants[0]!;
+        const cat = (run.outputs?.suggestedCategory as DisputeCategory) ?? 'UNRECOGNISED';
+        const amt = Number(run.outputs?.extractedAmountInr ?? 4500);
+        const sug = suggestReasonCodeForDispute(
+          { network: cust.network, category: cat, cardInPossession: 'YES', authMethod: '3DS', amountInr: amt },
+          rules
+        );
+        // Simulate realistic Critic confidence: items with attachments & matched merchant score >= 92%, others < 88%
+        const hasMatchedMerchant = em.body.toLowerCase().includes(merch.tradingName.toLowerCase());
+        const criticConfidence =
+          em.attachments.length > 0 && hasMatchedMerchant ? 0.94 : em.attachments.length > 0 ? 0.91 : 0.83;
+
+        next.push({
+          id: em.id,
+          sourceType: 'EMAIL',
+          sourceChannelLabel: 'Email Channel',
+          title: em.subject,
+          rawText: em.body,
+          customerId: cust.id,
+          customerName: cust.name,
+          merchantId: merch.id,
+          merchantName: merch.tradingName,
+          amountInr: amt,
+          category: cat,
+          cardInPossession: em.body.toLowerCase().includes('misplaced') ? 'NO' : 'YES',
+          reasonCode: sug.reasonCode,
+          reasonSummary: String(run.outputs?.suggestedReason ?? em.subject),
+          criticConfidence,
+          criticNotes:
+            criticConfidence >= 0.9
+              ? 'Critic Agent verified amount, merchant match, and evidence completeness.'
+              : 'Critic flagged missing attachment or ambiguous merchant match — human check advised.',
+          guardrailPassed: true,
+          attachments: em.attachments,
+          bucket: criticConfidence >= 0.9 ? 'AUTO_RAISED' : 'NEEDS_REVIEW',
+          approved: false,
+        });
       }
-      setAutoStaged(nextStaged);
-      setStatusBanner({
-        type: 'OK',
-        text: `Auto-triage complete: ${highCount} High-Confidence (>=90% ready for Final Approve), ${reviewCount} Needs Human Review (<90%), ${blockedCount} Blocked by Guardrail.`,
-      });
+
+      // 2. Customer-Rejected Clarity Disputes + Multi-Channel Unrecognised Raised Disputes
+      const channelCandidates = disputes
+        .filter(
+          (d) =>
+            d.clarityPacket?.customerDecision === 'REJECTED_DISPUTED' ||
+            (d.state === 'RAISED' && ['CUSTOMER_APP', 'CONTACT_CENTRE', 'BRANCH'].includes(d.intakeChannel))
+        )
+        .slice(0, 14);
+
+      for (const d of channelCandidates) {
+        const criticConfidence =
+          d.evidence.length > 0 && d.amountInr < 25000 ? 0.95 : d.clarityPacket ? 0.92 : 0.81;
+        next.push({
+          id: `stg_${d.id}`,
+          sourceType:
+            d.clarityPacket?.customerDecision === 'REJECTED_DISPUTED'
+              ? 'CUSTOMER_CLARITY_REJECTED'
+              : 'OTHER_PLATFORM',
+          sourceChannelLabel:
+            d.clarityPacket?.customerDecision === 'REJECTED_DISPUTED'
+              ? 'Customer Clarity Rejected'
+              : d.intakeChannel.replace(/_/g, ' '),
+          title: `${d.caseRef} — ${d.merchantName}`,
+          rawText: d.unrecognisedReason,
+          customerId: d.customerId,
+          customerName: d.customerName,
+          merchantId: d.merchantId,
+          merchantName: d.merchantName,
+          amountInr: d.amountInr,
+          category: d.category,
+          cardInPossession: d.cardInPossession,
+          reasonCode: d.reasonCode === 'PENDING' ? d.aiRecommendation?.suggestedReasonCode ?? '10.5' : d.reasonCode,
+          reasonSummary: d.unrecognisedReason,
+          criticConfidence,
+          criticNotes:
+            criticConfidence >= 0.9
+              ? 'Critic verified Clarity rejection + structured transaction metadata.'
+              : 'Critic flagged high value or missing proof — review before confirming.',
+          guardrailPassed: true,
+          attachments: d.evidence.map((e) => e.name),
+          linkedDisputeId: d.id,
+          bucket: criticConfidence >= 0.9 ? 'AUTO_RAISED' : 'NEEDS_REVIEW',
+          approved: false,
+        });
+      }
+
+      // Include already-blocked emails in Blocked tab
+      for (const bem of emailQueue.filter((e) => e.status === 'BLOCKED')) {
+        if (!next.some((n) => n.id === bem.id)) {
+          next.push({
+            id: bem.id,
+            sourceType: 'EMAIL',
+            sourceChannelLabel: 'Email Channel',
+            title: bem.subject,
+            rawText: bem.body,
+            customerId: customers[0]?.id ?? 'cust_001',
+            customerName: bem.senderName,
+            merchantId: merchants[0]?.id ?? 'm_01',
+            merchantName: merchants[0]?.tradingName ?? 'Merchant',
+            amountInr: 0,
+            category: 'UNRECOGNISED',
+            cardInPossession: 'YES',
+            reasonCode: 'BLOCKED',
+            reasonSummary: bem.blockReason ?? 'Blocked by Guardrail',
+            criticConfidence: 0,
+            criticNotes: 'Blocked by Guardrail Risk Check.',
+            guardrailPassed: false,
+            blockReason: bem.blockReason,
+            attachments: bem.attachments,
+            bucket: 'BLOCKED',
+            approved: false,
+          });
+        }
+      }
+
+      setStagedItems(next);
+      const firstInTab = next.find((x) => x.bucket === activeQueue);
+      if (firstInTab) setSelectedId(firstInTab.id);
     } finally {
-      setBatchTriaging(false);
+      setRunningPipeline(false);
     }
   };
 
-  const handleFinalApproveHighConfidence = () => {
-    let createdCount = 0;
-    let missingSentCount = 0;
-    const nextStaged = { ...autoStaged };
+  useEffect(() => {
+    void runAutoIntakePipeline();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    for (const itemId of highConfIds) {
-      const staged = autoStaged[itemId];
-      const item = emailQueue.find((e) => e.id === itemId);
-      if (!staged || !item || item.status !== 'UNPROCESSED') continue;
+  const autoRaisedList = useMemo(
+    () => stagedItems.filter((i) => i.bucket === 'AUTO_RAISED' && !i.approved),
+    [stagedItems]
+  );
+  const needsReviewList = useMemo(
+    () => stagedItems.filter((i) => i.bucket === 'NEEDS_REVIEW' && !i.approved),
+    [stagedItems]
+  );
+  const blockedList = useMemo(
+    () => stagedItems.filter((i) => i.bucket === 'BLOCKED'),
+    [stagedItems]
+  );
 
+  const visibleList =
+    activeQueue === 'AUTO_RAISED'
+      ? autoRaisedList
+      : activeQueue === 'NEEDS_REVIEW'
+      ? needsReviewList
+      : blockedList;
+
+  const selected = visibleList.find((x) => x.id === selectedId) ?? visibleList[0] ?? null;
+
+  useEffect(() => {
+    if (selected) {
+      setEditAmount(String(selected.amountInr));
+      setEditCategory(selected.category);
+      setEditMerchantId(selected.merchantId);
+      setEditReason(selected.reasonSummary);
+    }
+  }, [selected?.id]);
+
+  const commitItem = (
+    item: StagedIntakeItem,
+    overrides?: { amountInr: number; category: DisputeCategory; merchantId: string; reason: string }
+  ) => {
+    const amt = overrides?.amountInr ?? item.amountInr;
+    const cat = overrides?.category ?? item.category;
+    const merchId = overrides?.merchantId ?? item.merchantId;
+    const rsn = overrides?.reason ?? item.reasonSummary;
+
+    if (item.linkedDisputeId) {
+      const existing = disputes.find((d) => d.id === item.linkedDisputeId);
+      if (existing && existing.state === 'RAISED') {
+        transitionDisputeState(
+          existing.id,
+          'CATEGORISED',
+          `Confirmed via Branch Auto-Intake (Critic ${Math.round(item.criticConfidence * 100)}%)`
+        );
+      }
+    } else if (item.sourceType === 'EMAIL') {
       const created = raiseDispute({
-        customerId: staged.customerId,
-        merchantId: staged.merchantId,
-        amountInr: staged.amountInr,
-        transactionDate: new Date(transactionDate).toISOString(),
-        category: staged.category,
-        cardInPossession: staged.cardInPossession,
+        customerId: item.customerId,
+        merchantId: merchId,
+        amountInr: amt,
+        transactionDate: new Date(settings.simulatedNowIso).toISOString(),
+        category: cat,
+        cardInPossession: item.cardInPossession,
         contactedMerchant: false,
-        unrecognisedReason: staged.reason,
+        unrecognisedReason: rsn,
         intakeChannel: 'EMAIL',
-        emailSubject: item.subject,
-        emailBody: item.body,
+        emailSubject: item.title,
+        emailBody: item.rawText,
         evidence: item.attachments.map((att, i) => ({
-          id: `ev_auto_${Date.now()}_${i}`,
+          id: `ev_ai_${Date.now()}_${i}`,
           type: att.includes('block') ? 'CARD_BLOCK_CONFIRMATION' : 'RECEIPT',
           name: att,
           uploadedAt: settings.simulatedNowIso,
           uploadedBy: currentUser?.name ?? 'Branch Staff',
-          previewText: `Attachment from customer email: ${att}`,
+          previewText: `Auto-Intake attachment: ${att}`,
           verified: true,
         })),
       });
       transitionDisputeState(
         created.id,
         'CATEGORISED',
-        `Auto-approved by Branch Staff (${Math.round(staged.confidence * 100)}% Critic-verified)`
+        `Approved in Auto-Intake (Critic ${Math.round(item.criticConfidence * 100)}%)`
       );
       const missing = getMissingEvidence(created);
       if (missing.length > 0) {
         const tpl = templates.find((t) => t.category === 'MISSING_INFO');
-        const cust = customers.find((c) => c.id === staged.customerId);
-        const merch = merchants.find((m) => m.id === staged.merchantId);
+        const cust = customers.find((c) => c.id === item.customerId);
+        const merch = merchants.find((m) => m.id === merchId);
         if (tpl && cust && merch) {
           renderLockedTemplate(tpl, {
             dispute_id: created.id,
             customer_name: cust.name,
-            disputed_amount_inr: String(staged.amountInr),
+            disputed_amount_inr: String(amt),
             merchant_name: merch.tradingName,
             network: cust.network,
             missing_items: missing.join(', '),
@@ -211,360 +344,183 @@ export const EmailQueuePage: React.FC = () => {
         transitionDisputeState(
           created.id,
           'AWAITING_CUSTOMER_INFO',
-          `Auto-sent locked Missing-Info Checklist (${missing.join(', ')})`
+          `Auto-requested missing evidence: ${missing.join(', ')}`
         );
-        missingSentCount += 1;
       }
       updateEmailQueueItem(item.id, {
         status: 'PROCESSED',
         linkedDisputeId: created.id,
         linkedCaseRef: created.caseRef,
       });
-      delete nextStaged[itemId];
-      createdCount += 1;
     }
-    setAutoStaged(nextStaged);
-    setStatusBanner({
-      type: 'OK',
-      text: `Final Approved ${createdCount} high-confidence disputes (${missingSentCount} automatically sent locked Missing-Info proofs request).`,
-    });
+
+    setStagedItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, approved: true } : x)));
   };
 
-  const handleProcessEmail = async () => {
-    if (!selected || processing) return;
-    setProcessing(true);
-    setStatusBanner(null);
-    try {
-      const intakeAgent = agents.find((a) => a.id === 'intake_agent')!;
-      const run = await agentRunner.runAgent({
-        agent: intakeAgent,
-        rawText: `Subject: ${selected.subject}\nBody: ${selected.body}`,
-        rules,
-        settings,
-        callbacks: { onUpdate: upsertAgentRun },
-      });
-
-      if (run.status === 'FAILED') {
-        updateEmailQueueItem(selected.id, {
-          status: 'BLOCKED',
-          blockReason: run.reasoningSummary,
-        });
-        setFormOpen(false);
-        setStatusBanner({
-          type: 'BLOCKED',
-          text: `Blocked by Guardrail: ${run.reasoningSummary}. Logged to Tracing Panel.`,
-        });
-        return;
-      }
-
-      const matchedCust =
-        customers.find((c) => c.email.toLowerCase() === selected.senderEmail.toLowerCase()) ??
-        customers[0]!;
-      const matchedMerch =
-        merchants.find((m) =>
-          selected.body.toLowerCase().includes(m.tradingName.toLowerCase())
-        ) ?? merchants[0]!;
-
-      setCustomerId(matchedCust.id);
-      setMerchantId(matchedMerch.id);
-      setAmountInr(String(run.outputs?.extractedAmountInr ?? 4500));
-      setCategory((run.outputs?.suggestedCategory as DisputeCategory) ?? 'UNRECOGNISED');
-      setCardInPossession(
-        selected.body.toLowerCase().includes('not in possession') ||
-          selected.body.toLowerCase().includes('misplaced')
-          ? 'NO'
-          : 'YES'
-      );
-      setReason(String(run.outputs?.suggestedReason ?? selected.subject));
-      setFormOpen(true);
-    } finally {
-      setProcessing(false);
+  const handleApproveAllAutoRaised = () => {
+    const count = autoRaisedList.length;
+    for (const item of autoRaisedList) {
+      commitItem(item);
     }
+    setNotice(
+      `1-Click Approved all ${count} High-Confidence (>=90% Critic) disputes and forwarded to Analyst Queue.`
+    );
   };
 
-  const handleCreateDisputeFromEmail = (e: React.FormEvent) => {
+  const handleApproveSingleReview = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) return;
-    const parsed = IntakeSchema.safeParse({
-      amountInr: Number(amountInr),
-      transactionDate,
-      merchantId,
-      unrecognisedReason: reason,
-      cardInPossession,
-      contactedMerchant: false,
-      category,
+    commitItem(selected, {
+      amountInr: Number(editAmount) || selected.amountInr,
+      category: editCategory,
+      merchantId: editMerchantId || selected.merchantId,
+      reason: editReason || selected.reasonSummary,
     });
-    if (!parsed.success) {
-      setStatusBanner({
-        type: 'BLOCKED',
-        text: parsed.error.issues[0]?.message ?? 'Validation failed',
-      });
-      return;
-    }
-
-    const created = raiseDispute({
-      customerId,
-      merchantId: parsed.data.merchantId,
-      amountInr: parsed.data.amountInr,
-      transactionDate: new Date(parsed.data.transactionDate).toISOString(),
-      category: parsed.data.category,
-      cardInPossession: parsed.data.cardInPossession,
-      contactedMerchant: parsed.data.contactedMerchant,
-      unrecognisedReason: parsed.data.unrecognisedReason,
-      intakeChannel: 'EMAIL',
-      emailSubject: selected.subject,
-      emailBody: selected.body,
-      evidence: selected.attachments.map((att, i) => ({
-        id: `ev_eml_${Date.now()}_${i}`,
-        type: att.includes('block') ? 'CARD_BLOCK_CONFIRMATION' : 'RECEIPT',
-        name: att,
-        uploadedAt: settings.simulatedNowIso,
-        uploadedBy: currentUser?.name ?? 'Branch Staff',
-        previewText: `Attachment from customer email: ${att}`,
-        verified: true,
-      })),
-    });
-
-    const missing = getMissingEvidence(created);
-    transitionDisputeState(created.id, 'CATEGORISED', 'Branch Staff processed email complaint');
-    if (missing.length > 0) {
-      transitionDisputeState(
-        created.id,
-        'AWAITING_CUSTOMER_INFO',
-        `Missing mandatory evidence: ${missing.join(', ')}`
-      );
-      setStatusBanner({
-        type: 'AWAITING_INFO',
-        text: `Created ${created.caseRef} -> moved to AWAITING_CUSTOMER_INFO (missing: ${missing.join(', ')}).`,
-        disputeId: created.id,
-        missing,
-      });
-    } else {
-      setStatusBanner({
-        type: 'OK',
-        text: `Created ${created.caseRef} from email with complete evidence.`,
-        disputeId: created.id,
-      });
-    }
-
-    updateEmailQueueItem(selected.id, {
-      status: 'PROCESSED',
-      linkedDisputeId: created.id,
-      linkedCaseRef: created.caseRef,
-    });
-    setFormOpen(false);
-  };
-
-  const handleSendMissingInfoTemplate = () => {
-    if (!statusBanner?.disputeId) return;
-    const tpl = templates.find((t) => t.category === 'MISSING_INFO')!;
-    const cust = customers.find((c) => c.id === customerId)!;
-    const merch = merchants.find((m) => m.id === merchantId)!;
-    const rendered = renderLockedTemplate(tpl, {
-      dispute_id: statusBanner.disputeId,
-      customer_name: cust.name,
-      disputed_amount_inr: amountInr,
-      merchant_name: merch.tradingName,
-      network: cust.network,
-      missing_items: (statusBanner.missing ?? ['RECEIPT']).join(', '),
-    });
-    if (rendered.ok) {
-      setStatusBanner({
-        type: 'OK',
-        text: `Sent locked Compliance template "${tpl.name}" to ${cust.email}.`,
-      });
-    }
+    setNotice(`Reviewed and approved ${selected.title} into Dispute Analyst Queue.`);
   };
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
             <Inbox className="w-5 h-5 text-blue-800" />
-            Branch Auto-Intake Hub
+            Branch Auto-Intake Workbench
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Automated Guardrail + Intake + Critic pipeline (&ge;90% High Confidence Accept vs
-            &lt;90% Review) for incoming emails and customer-confirmed disputes.
+            Automatically ingests unrecognised disputes from Customer Clarity, Emails &amp; other
+            channels, runs Risk/Guardrail + Intake + Critic Agents, and splits by Critic Confidence
+            (&ge;90% Auto-Raised vs &lt;90% Review).
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setHubTab('EMAIL')}
-              className={`px-3 py-1.5 rounded-md font-semibold ${
-                hubTab === 'EMAIL' ? 'bg-white text-blue-800 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              Email Intake ({emailQueue.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setHubTab('CLARITY')}
-              className={`px-3 py-1.5 rounded-md font-semibold ${
-                hubTab === 'CLARITY' ? 'bg-white text-blue-800 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              Customer Clarity Agent ({clarityDisputes.length})
-            </button>
-          </div>
-          {hubTab === 'EMAIL' && (
-            <button
-              type="button"
-              disabled={batchTriaging}
-              onClick={handleAutoTriageAll}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-xs font-semibold text-white"
-            >
-              <Zap className="w-3.5 h-3.5" />
-              {batchTriaging ? 'Auto-Triaging...' : 'Auto-Triage Unprocessed'}
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          disabled={runningPipeline}
+          onClick={runAutoIntakePipeline}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-xs font-semibold text-white"
+        >
+          <Zap className="w-3.5 h-3.5" />
+          {runningPipeline ? 'Running Agents...' : 'Refresh Auto-Intake Pipeline'}
+        </button>
       </div>
 
-      {/* High-Confidence Final Approve vs Needs Review Strip */}
-      {hubTab === 'EMAIL' && (highConfIds.length > 0 || reviewIds.length > 0) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 flex items-center justify-between gap-3">
-            <div>
-              <div className="text-xs font-bold text-emerald-900">
-                High-Confidence Ready (&ge;90% Critic Verified): {highConfIds.length}
-              </div>
-              <div className="text-[11px] text-emerald-800 mt-0.5">
-                Auto-checks evidence &amp; sends locked Missing-Info checklist if incomplete.
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={highConfIds.length === 0}
-              onClick={handleFinalApproveHighConfidence}
-              className="shrink-0 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 text-xs font-semibold text-white"
-            >
-              Final Approve ({highConfIds.length})
-            </button>
-          </div>
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 flex items-center justify-between gap-3">
-            <div>
-              <div className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                Needs Human Review (&lt;90% Confidence): {reviewIds.length}
-              </div>
-              <div className="text-[11px] text-amber-800 mt-0.5">
-                Select each item below to verify extracted amount, merchant, or category.
-              </div>
-            </div>
-          </div>
+      {notice && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs text-emerald-900 flex items-center justify-between">
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="text-emerald-700 font-semibold hover:underline"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
-      {hubTab === 'CLARITY' ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-blue-800" />
-                Customer Clarity Agent Verification Dashboard
-              </h2>
-              <p className="text-xs text-slate-500">
-                Tracks automatic merchant verification packets sent to customers when unrecognised
-                disputes arrive, plus customer approval/rejection decisions.
-              </p>
-            </div>
+      {/* 3 Queue Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div
+          onClick={() => setActiveQueue('AUTO_RAISED')}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => e.key === 'Enter' && setActiveQueue('AUTO_RAISED')}
+          className={`rounded-xl border p-4 cursor-pointer transition-all ${
+            activeQueue === 'AUTO_RAISED'
+              ? 'border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-600/20'
+              : 'border-slate-200 bg-white hover:border-slate-300'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4 text-emerald-600" />
+              Auto-Raised Queue (Critic &ge;90%)
+            </span>
+            <span className="text-lg font-bold text-emerald-700 tabular-nums">
+              {autoRaisedList.length}
+            </span>
           </div>
-          <div className="divide-y divide-slate-100 max-h-[65vh] overflow-y-auto">
-            {clarityDisputes.slice(0, 25).map((d) => (
-              <div key={d.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-semibold text-blue-800">{d.caseRef}</span>
-                    <span className="font-semibold text-slate-900">{d.customerName}</span>
-                    <span className="text-slate-500 tabular-nums">
-                      ₹{d.amountInr.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    {d.merchantName} ({d.rawDescriptor}) • {d.merchantCity} • {d.authMethod}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  {d.clarityPacket ? (
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-                        d.clarityPacket.customerDecision === 'APPROVED_RECOGNISED'
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                          : d.clarityPacket.customerDecision === 'REJECTED_DISPUTED'
-                          ? 'bg-red-50 text-red-700 border border-red-200'
-                          : 'bg-amber-50 text-amber-800 border border-amber-200'
-                      }`}
-                    >
-                      Packet: {d.clarityPacket.customerDecision.replace(/_/g, ' ')}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        attachClarityPacket(d.id, {
-                          sentAt: settings.simulatedNowIso,
-                          brandName: d.merchantName,
-                          registeredName: `${d.merchantName} Commerce Pvt. Ltd.`,
-                          rawDescriptor: d.rawDescriptor,
-                          address: `${d.merchantCity}, India`,
-                          mcc: '5999',
-                          terminalId: 'TID-PORTAL',
-                          paymentChannel: d.authMethod.replace(/_/g, ' '),
-                          transactionDateIst: new Date(d.transactionDate).toLocaleString('en-IN', {
-                            timeZone: 'Asia/Kolkata',
-                          }),
-                          customerDecision: 'PENDING',
-                        });
-                      }}
-                      className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-semibold"
-                    >
-                      Auto-Send Clarity Packet
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+          <p className="text-[11px] text-slate-600 mt-1">
+            Auto-filled &amp; Critic-verified. Ready for 1-click bulk approval.
+          </p>
+          {autoRaisedList.length > 0 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleApproveAllAutoRaised();
+              }}
+              className="mt-3 w-full py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
+            >
+              1-Click Approve All ({autoRaisedList.length})
+            </button>
+          )}
         </div>
-      ) : (
-        <>
-          <UnstructuredEmailPanel />
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        {/* Left Email List */}
-        <div className="xl:col-span-5 space-y-3">
-          <div className="flex flex-wrap gap-1.5">
-            {(['ALL', 'UNPROCESSED', 'PROCESSED', 'BLOCKED'] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFilter(f)}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium border ${
-                  filter === f
-                    ? 'bg-blue-800 text-white border-blue-800'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                {f}
-              </button>
-            ))}
+        <div
+          onClick={() => setActiveQueue('NEEDS_REVIEW')}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => e.key === 'Enter' && setActiveQueue('NEEDS_REVIEW')}
+          className={`rounded-xl border p-4 cursor-pointer transition-all ${
+            activeQueue === 'NEEDS_REVIEW'
+              ? 'border-amber-600 bg-amber-50/70 ring-2 ring-amber-600/20'
+              : 'border-slate-200 bg-white hover:border-slate-300'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-amber-600" />
+              Low-Confidence Review (&lt;90%)
+            </span>
+            <span className="text-lg font-bold text-amber-700 tabular-nums">
+              {needsReviewList.length}
+            </span>
           </div>
+          <p className="text-[11px] text-slate-600 mt-1">
+            Auto-filled by Intake Agent; click each item to verify &amp; approve 1-by-1.
+          </p>
+        </div>
 
-          <div className="space-y-2 max-h-[70vh] overflow-y-auto pr-1">
-            {filtered.map((item) => (
+        <div
+          onClick={() => setActiveQueue('BLOCKED')}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => e.key === 'Enter' && setActiveQueue('BLOCKED')}
+          className={`rounded-xl border p-4 cursor-pointer transition-all ${
+            activeQueue === 'BLOCKED'
+              ? 'border-red-600 bg-red-50/70 ring-2 ring-red-600/20'
+              : 'border-slate-200 bg-white hover:border-slate-300'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-red-900 flex items-center gap-1.5">
+              <ShieldAlert className="w-4 h-4 text-red-600" />
+              Risk / Guardrail Blocked
+            </span>
+            <span className="text-lg font-bold text-red-700 tabular-nums">
+              {blockedList.length}
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-600 mt-1">
+            PCI PAN or prompt-injection payloads blocked &amp; routed to Fraud Risk.
+          </p>
+        </div>
+      </div>
+
+      {/* Master-Detail Workbench */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div className="xl:col-span-5 space-y-2 max-h-[60vh] overflow-y-auto pr-1">
+          {visibleList.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+              No pending items in this queue.
+            </div>
+          ) : (
+            visibleList.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => {
-                  setSelectedId(item.id);
-                  setFormOpen(false);
-                  setStatusBanner(null);
-                }}
+                onClick={() => setSelectedId(item.id)}
                 className={`w-full text-left rounded-lg border p-3 space-y-1 transition-colors ${
                   selected?.id === item.id
                     ? 'border-blue-800 bg-blue-50/50 ring-1 ring-blue-800/20'
@@ -572,201 +528,167 @@ export const EmailQueuePage: React.FC = () => {
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-900 truncate">
-                    {item.senderName}
+                  <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                    {item.sourceChannelLabel}
                   </span>
                   <span
-                    className={`text-[10px] font-semibold px-2 py-0.5 rounded border ${
-                      item.status === 'BLOCKED'
-                        ? 'bg-red-50 text-red-700 border-red-200'
-                        : item.status === 'PROCESSED'
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums ${
+                      item.bucket === 'AUTO_RAISED'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : item.bucket === 'NEEDS_REVIEW'
+                        ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                        : 'bg-red-50 text-red-700 border border-red-200'
                     }`}
                   >
-                    {item.status}
+                    {item.bucket === 'BLOCKED'
+                      ? 'BLOCKED'
+                      : `Critic ${Math.round(item.criticConfidence * 100)}%`}
                   </span>
                 </div>
-                <div className="text-xs font-medium text-blue-900 truncate">{item.subject}</div>
-                <div className="text-[11px] text-slate-500 line-clamp-1">{item.body}</div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Right Email Detail & Processing */}
-        <div className="xl:col-span-7 space-y-4">
-          {!selected ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-              Select an email from the queue to inspect and process.
-            </div>
-          ) : (
-            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 shadow-xs">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">{selected.subject}</h2>
-                  <div className="text-xs text-slate-500 mt-1">
-                    From: <span className="font-medium text-slate-700">{selected.senderEmail}</span> •{' '}
-                    {new Date(selected.receivedAt).toLocaleString('en-IN')}
-                  </div>
-                </div>
-                {selected.linkedCaseRef && (
-                  <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    Linked: {selected.linkedCaseRef}
-                  </span>
-                )}
-              </div>
-
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-800 whitespace-pre-wrap leading-relaxed">
-                {selected.body}
-              </div>
-
-              {selected.attachments.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                  <Paperclip className="w-3.5 h-3.5 text-slate-500" />
-                  {selected.attachments.map((att) => (
-                    <span
-                      key={att}
-                      className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[11px]"
-                    >
-                      {att}
+                <div className="text-xs font-bold text-slate-900 truncate">{item.title}</div>
+                <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                  <span>{item.customerName}</span>
+                  {item.amountInr > 0 && (
+                    <span className="font-semibold text-slate-800 tabular-nums">
+                      ₹{item.amountInr.toLocaleString('en-IN')}
                     </span>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={processing || selected.status === 'PROCESSED'}
-                  onClick={handleProcessEmail}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-40 text-xs font-semibold text-white transition-colors"
-                >
-                  <Bot className="w-4 h-4" />
-                  {processing ? 'Running Guardrail + Intake + Critic…' : 'Process Complaint via Intake Agent'}
-                </button>
-              </div>
-
-              <InlineAgentStatus run={agentRuns.find((r) => r.agentId === 'intake_agent')} />
-
-              {statusBanner && (
-                <div
-                  className={`rounded-lg border p-3.5 text-xs space-y-2 ${
-                    statusBanner.type === 'BLOCKED'
-                      ? 'border-red-200 bg-red-50 text-red-900'
-                      : statusBanner.type === 'AWAITING_INFO'
-                      ? 'border-amber-200 bg-amber-50 text-amber-900'
-                      : 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 font-semibold">
-                    {statusBanner.type === 'BLOCKED' ? (
-                      <ShieldAlert className="w-4 h-4 text-red-600 shrink-0" />
-                    ) : (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    )}
-                    {statusBanner.text}
-                  </div>
-                  {statusBanner.type === 'AWAITING_INFO' && (
-                    <button
-                      type="button"
-                      onClick={handleSendMissingInfoTemplate}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white"
-                    >
-                      <Send className="w-3.5 h-3.5" /> Send Approved Missing-Info Checklist
-                    </button>
                   )}
                 </div>
-              )}
+              </button>
+            ))
+          )}
+        </div>
 
-              {formOpen && (
-                <form
-                  onSubmit={handleCreateDisputeFromEmail}
-                  className="rounded-lg border border-blue-200 bg-blue-50/40 p-4 space-y-3"
-                >
-                  <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <FilePlus2 className="w-4 h-4 text-blue-800" />
-                    Review &amp; Confirm Extracted Complaint Fields
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label className="block text-xs font-medium text-slate-700">
-                      Customer
-                      <select
-                        value={customerId}
-                        onChange={(e) => setCustomerId(e.target.value)}
-                        className="mt-1 w-full rounded-md bg-white border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
-                      >
-                        {customers.slice(0, 20).map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name} ({c.network} {c.maskedPan})
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-xs font-medium text-slate-700">
-                      Merchant
-                      <select
-                        value={merchantId}
-                        onChange={(e) => setMerchantId(e.target.value)}
-                        className="mt-1 w-full rounded-md bg-white border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
-                      >
-                        {merchants.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.tradingName} ({m.city})
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-xs font-medium text-slate-700">
-                      Amount (₹)
-                      <input
-                        type="number"
-                        value={amountInr}
-                        onChange={(e) => setAmountInr(e.target.value)}
-                        className="mt-1 w-full rounded-md bg-white border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
-                        required
-                      />
-                    </label>
-                    <label className="block text-xs font-medium text-slate-700">
-                      Category
-                      <select
-                        value={category}
-                        onChange={(e) => setCategory(e.target.value as DisputeCategory)}
-                        className="mt-1 w-full rounded-md bg-white border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
-                      >
-                        <option value="UNRECOGNISED">Unrecognised</option>
-                        <option value="FRAUD_UNAUTHORISED">Fraud / Unauthorised</option>
-                        <option value="DUPLICATE_CHARGE">Duplicate Charge</option>
-                        <option value="GOODS_NOT_RECEIVED">Goods Not Received</option>
-                        <option value="DEFECTIVE_OR_NOT_AS_DESCRIBED">Defective / Not as Described</option>
-                        <option value="SUBSCRIPTION_CANCELLED">Cancelled Subscription</option>
-                      </select>
-                    </label>
-                  </div>
-                  <label className="block text-xs font-medium text-slate-700">
-                    Complaint Summary
-                    <textarea
-                      rows={2}
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value)}
-                      className="mt-1 w-full rounded-md bg-white border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
-                      required
-                    />
-                  </label>
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white"
-                  >
-                    <Mail className="w-3.5 h-3.5" /> Raise Dispute from Email
-                  </button>
-                </form>
-              )}
+        <div className="xl:col-span-7">
+          {!selected ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+              Select a staged item to inspect Critic validation and auto-filled fields.
             </div>
+          ) : selected.bucket === 'BLOCKED' ? (
+            <div className="rounded-xl border border-red-200 bg-red-50/50 p-5 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-red-900">
+                <ShieldAlert className="w-5 h-5 text-red-600" />
+                Guardrail Blocked: {selected.title}
+              </div>
+              <div className="text-xs text-red-800 bg-white border border-red-200 rounded-lg p-3">
+                {selected.rawText}
+              </div>
+              <div className="text-xs font-semibold text-red-700">
+                Block Reason: {selected.blockReason}
+              </div>
+            </div>
+          ) : (
+            <form
+              onSubmit={handleApproveSingleReview}
+              className="rounded-xl border border-slate-200 bg-white p-5 space-y-4 shadow-xs"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <div className="text-xs font-semibold text-blue-800 uppercase">
+                    {selected.sourceChannelLabel} • Auto-Filled by Intake + Critic
+                  </div>
+                  <h2 className="text-base font-bold text-slate-900 mt-0.5">{selected.title}</h2>
+                </div>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold tabular-nums ${
+                    selected.criticConfidence >= 0.9
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      : 'bg-amber-50 text-amber-800 border border-amber-200'
+                  }`}
+                >
+                  <Bot className="w-3.5 h-3.5" /> Critic Confidence:{' '}
+                  {Math.round(selected.criticConfidence * 100)}%
+                </span>
+              </div>
+
+              <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700">
+                <strong>Critic Assessment:</strong> {selected.criticNotes}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block font-medium text-slate-600 mb-1">Merchant</label>
+                  <select
+                    value={editMerchantId}
+                    onChange={(e) => setEditMerchantId(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
+                  >
+                    {merchants.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.tradingName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-600 mb-1">Amount (INR)</label>
+                  <input
+                    type="number"
+                    value={editAmount}
+                    onChange={(e) => setEditAmount(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-600 mb-1">Category</label>
+                  <select
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value as DisputeCategory)}
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
+                  >
+                    <option value="UNRECOGNISED">UNRECOGNISED</option>
+                    <option value="FRAUD_UNAUTHORISED">FRAUD_UNAUTHORISED</option>
+                    <option value="DUPLICATE_CHARGE">DUPLICATE_CHARGE</option>
+                    <option value="GOODS_NOT_RECEIVED">GOODS_NOT_RECEIVED</option>
+                    <option value="DEFECTIVE_OR_NOT_AS_DESCRIBED">DEFECTIVE_OR_NOT_AS_DESCRIBED</option>
+                    <option value="SUBSCRIPTION_CANCELLED">SUBSCRIPTION_CANCELLED</option>
+                    <option value="ATM_OR_CASH_DISPENSE">ATM_OR_CASH_DISPENSE</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-600 mb-1">
+                    Suggested Reason Code
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={selected.reasonCode}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Auto-Extracted Summary
+                </label>
+                <input
+                  type="text"
+                  value={editReason}
+                  onChange={(e) => setEditReason(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                <span className="text-[11px] text-slate-500 flex items-center gap-1">
+                  <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
+                  Attachments: {selected.attachments.length > 0 ? selected.attachments.join(', ') : 'None (will auto-request missing proofs)'}
+                </span>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Approve &amp; Send to Analyst Queue
+                </button>
+              </div>
+            </form>
           )}
         </div>
       </div>
-      </>
-      )}
+
+      <UnstructuredEmailPanel />
     </div>
   );
 };

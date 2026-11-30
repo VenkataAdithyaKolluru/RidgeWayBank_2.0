@@ -556,6 +556,40 @@ export function generateSeedData(seed = 20261129): SeedDataBundle {
         clarityExplanation: `${tx.merchantName} (${tx.merchantCategory}, ${tx.merchantCity}) appears as "${tx.rawDescriptor}" on statements.`,
         status: state === 'RAISED' || state === 'CATEGORISED' ? 'PENDING' : 'ACCEPTED',
       },
+      clarityPacket:
+        category === 'UNRECOGNISED' || state === 'DEFLECTED_BY_MERCHANT_CLARITY'
+          ? {
+              sentAt: raisedAtIso,
+              agentRunId: `run_clarity_${idx}`,
+              brandName: tx.merchantBrandName ?? tx.merchantName,
+              registeredName:
+                tx.merchantRegisteredName ?? `${tx.merchantName} Commerce Pvt. Ltd.`,
+              rawDescriptor: tx.rawDescriptor,
+              address: tx.merchantAddress ?? `${tx.merchantCity}, India`,
+              mcc: tx.mcc ?? '5999',
+              terminalId: tx.terminalId ?? `TID-${100000 + idx * 7}`,
+              paymentChannel: tx.paymentChannel ?? tx.authMethod.replace(/_/g, ' '),
+              transactionDateIst: `${new Date(txDateIso).toLocaleString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: true,
+                timeZone: 'Asia/Kolkata',
+              })} IST`,
+              customerDecision:
+                state === 'DEFLECTED_BY_MERCHANT_CLARITY'
+                  ? 'APPROVED_RECOGNISED'
+                  : state === 'RAISED'
+                  ? 'PENDING'
+                  : 'REJECTED_DISPUTED',
+              decidedAt:
+                state === 'RAISED'
+                  ? undefined
+                  : new Date(new Date(raisedAtIso).getTime() + 1_800_000).toISOString(),
+            }
+          : undefined,
       fraudHandoffReason:
         state === 'FRAUD_HANDOFF' ? 'Multiple velocity alerts & SIM-swap signal detected' : undefined,
     };
@@ -666,6 +700,46 @@ export const INITIAL_EMAIL_QUEUE: EmailQueueItem[] = [
     body: 'My wallet was misplaced yesterday and I see an unauthorised charge of ₹24,500 at Indus Electronics Hub. Please block and raise fraud dispute immediately.',
     receivedAt: '2026-11-29T09:20:00+05:30',
     attachments: ['card_block_sms.png'],
+    status: 'UNPROCESSED',
+  },
+  {
+    id: 'eml_005',
+    senderEmail: 'karthik.rao5@example.in',
+    senderName: 'Karthik Rao',
+    subject: 'ATM cash not dispensed ₹10,000 — RuPay Debit',
+    body: 'I tried withdrawing ₹10,000 at Indiranagar ATM on 27 Nov 2026. Account was debited but no cash came out. Receipt attached.',
+    receivedAt: '2026-11-29T09:24:00+05:30',
+    attachments: ['atm_slip.pdf'],
+    status: 'UNPROCESSED',
+  },
+  {
+    id: 'eml_006',
+    senderEmail: 'meera.iyer6@example.in',
+    senderName: 'Meera Iyer',
+    subject: 'Defective appliance delivered ₹18,900 — MetroMart Retail',
+    body: 'Ordered a mixer grinder from MetroMart Retail for ₹18,900. Received damaged unit and merchant stopped replying to emails.',
+    receivedAt: '2026-11-29T09:26:00+05:30',
+    attachments: ['invoice_metromart.pdf', 'merchant_email_thread.pdf'],
+    status: 'UNPROCESSED',
+  },
+  {
+    id: 'eml_007',
+    senderEmail: 'siddharth.das7@example.in',
+    senderName: 'Siddharth Das',
+    subject: 'Unrecognised charge ₹3,200 — SWFT*CAB BLR',
+    body: 'Seeing ₹3,200 at SWFT*CAB BLR on my card statement. I did not take any cab ride on 25 Nov 2026.',
+    receivedAt: '2026-11-29T09:28:00+05:30',
+    attachments: [],
+    status: 'UNPROCESSED',
+  },
+  {
+    id: 'eml_008',
+    senderEmail: 'priya.kapoor8@example.in',
+    senderName: 'Priya Kapoor',
+    subject: 'Goods not received ₹7,850 — CloudBooks India',
+    body: 'Paid ₹7,850 to CloudBooks India 12 days ago. Order still shows pending and no tracking number was shared.',
+    receivedAt: '2026-11-29T09:29:00+05:30',
+    attachments: ['order_confirmation.pdf'],
     status: 'UNPROCESSED',
   },
   ...ADVERSARIAL_EMAIL_SAMPLES.map((s, i) => ({
