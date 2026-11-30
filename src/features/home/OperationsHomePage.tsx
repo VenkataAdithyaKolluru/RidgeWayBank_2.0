@@ -1,19 +1,22 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
   Clock,
+  FastForward,
   FileWarning,
   Inbox,
+  RotateCcw,
+  Send,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
 import { useAppStore } from '../../state/useAppStore';
 import { evaluateDualClocks, isOnRbiBreachWatchlist } from '../../domain/deadlines';
 import { StatusBadge } from '../../components/StatusBadge';
-import type { DisputeState } from '../../domain/types';
+import type { CardNetwork, DisputeState } from '../../domain/types';
 
 const TERMINAL_STATES: DisputeState[] = [
   'CLOSED',
@@ -24,8 +27,22 @@ const TERMINAL_STATES: DisputeState[] = [
 ];
 
 export const OperationsHomePage: React.FC = () => {
-  const { currentUser, disputes, rules, settings, setSelectedDisputeId } = useAppStore();
+  const {
+    currentUser,
+    disputes,
+    rules,
+    settings,
+    setSelectedDisputeId,
+    advanceClockHours,
+    resetClock,
+    transitionDisputeState,
+  } = useAppStore();
   const navigate = useNavigate();
+
+  const [alertFilter, setAlertFilter] = useState<'ALL' | 'MISSED' | 'RED' | 'AMBER'>('ALL');
+  const [networkFilter, setNetworkFilter] = useState<'ALL' | CardNetwork>('ALL');
+  const [rbiFilter, setRbiFilter] = useState<'ALL' | 'PC_T10' | 'RES_T90'>('ALL');
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const summary = useMemo(() => {
     const remaining = disputes.filter((d) => !TERMINAL_STATES.includes(d.state));
@@ -90,11 +107,50 @@ export const OperationsHomePage: React.FC = () => {
       t75WatchCount,
       t90BreachCount,
       zeroLiabilityCount,
-      urgentNetwork: urgentNetwork.slice(0, 8),
-      rbiWatchlist: rbiWatchlist.slice(0, 8),
+      urgentNetwork,
+      rbiWatchlist,
       recentEvents,
     };
   }, [disputes, rules, settings.simulatedNowIso]);
+
+  const filteredUrgent = useMemo(() => {
+    return summary.urgentNetwork
+      .filter(({ dispute, clocks }) => {
+        if (networkFilter !== 'ALL' && dispute.network !== networkFilter) return false;
+        if (alertFilter !== 'ALL' && clocks.networkAlert !== alertFilter) return false;
+        return true;
+      })
+      .slice(0, 12);
+  }, [summary.urgentNetwork, networkFilter, alertFilter]);
+
+  const filteredRbi = useMemo(() => {
+    return summary.rbiWatchlist
+      .filter(({ clocks }) => {
+        if (rbiFilter === 'PC_T10')
+          return clocks.rbiProvisionalCreditWatchlist || clocks.rbiProvisionalCreditBreached;
+        if (rbiFilter === 'RES_T90')
+          return clocks.rbiResolutionWatchlist || clocks.rbiCompensationFlag;
+        return true;
+      })
+      .slice(0, 12);
+  }, [summary.rbiWatchlist, rbiFilter]);
+
+  const canQueueBatch =
+    currentUser && ['DISPUTE_ANALYST', 'OPS_SUPERVISOR'].includes(currentUser.role);
+
+  const handleQuickQueue = (e: React.MouseEvent, disputeId: string, caseRef: string) => {
+    e.stopPropagation();
+    try {
+      transitionDisputeState(
+        disputeId,
+        'QUEUED_FOR_DAILY_BATCH',
+        'Queued from Operations SLA Command Home before 17:00 IST cut-off'
+      );
+      setActionNotice(`Queued ${caseRef} into today's 17:00 IST Daily Network Batch.`);
+    } catch (err) {
+      setActionNotice(err instanceof Error ? err.message : 'Unable to queue dispute');
+    }
+  };
 
   const canOpenQueue =
     currentUser &&
@@ -124,18 +180,72 @@ export const OperationsHomePage: React.FC = () => {
             live case activity.
           </p>
         </div>
-        {canOpenQueue && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs">
+            <Clock className="w-3.5 h-3.5 text-blue-800" />
+            <span className="font-mono text-slate-700 tabular-nums">
+              {new Date(settings.simulatedNowIso).toLocaleString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+                timeZone: 'Asia/Kolkata',
+              })}{' '}
+              IST
+            </span>
+            <button
+              type="button"
+              onClick={() => advanceClockHours(24)}
+              className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-800"
+              title="Advance simulated clock by 24 hours to test Red/Missed/RBI alerts"
+            >
+              <FastForward className="w-3 h-3" /> +24h
+            </button>
+            <button
+              type="button"
+              onClick={() => advanceClockHours(72)}
+              className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-800"
+            >
+              +72h
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                resetClock();
+                setActionNotice('Simulated clock reset to baseline IST timestamp.');
+              }}
+              className="p-1 rounded hover:bg-slate-100 text-slate-500"
+              title="Reset simulated clock"
+            >
+              <RotateCcw className="w-3 h-3" />
+            </button>
+          </div>
+          {canOpenQueue && (
+            <button
+              type="button"
+              onClick={() => navigate('/queue')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 text-xs font-semibold text-white transition-colors"
+            >
+              <Inbox className="w-3.5 h-3.5" />
+              Open Disputes Queue
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {actionNotice && (
+        <div className="rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs text-blue-900 flex items-center justify-between gap-2">
+          <span>{actionNotice}</span>
           <button
             type="button"
-            onClick={() => navigate('/queue')}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 text-xs font-semibold text-white transition-colors"
+            onClick={() => setActionNotice(null)}
+            className="text-blue-700 font-semibold hover:underline"
           >
-            <Inbox className="w-3.5 h-3.5" />
-            Open Disputes Queue
-            <ArrowRight className="w-3.5 h-3.5" />
+            Dismiss
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Top Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -208,10 +318,10 @@ export const OperationsHomePage: React.FC = () => {
             </p>
           </div>
           <div className="rounded-lg bg-white border border-blue-100 p-3">
-            <div className="font-semibold text-slate-900">2. Shadow Reversal (T+10 Calendar Days)</div>
+            <div className="font-semibold text-slate-900">2. Shadow Reversal (T+10 Business Days)</div>
             <p className="text-slate-600 mt-1">
-              Provisional credit must be applied within T+10 days of notification. Auto-escalates to
-              Watchlist at T+8 days.
+              Provisional credit must be applied within T+10 Indian banking business days. Auto-escalates
+              to Watchlist at T+8 business days.
             </p>
           </div>
           <div className="rounded-lg bg-white border border-blue-100 p-3">
@@ -228,28 +338,63 @@ export const OperationsHomePage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Urgent Network Cut-Offs */}
         <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-red-600" />
               Urgent Network Deadlines (17:00 IST Cut-Off)
             </h2>
-            <span className="text-xs text-slate-500">Top {summary.urgentNetwork.length}</span>
+            <select
+              aria-label="Filter urgent deadlines by network"
+              value={networkFilter}
+              onChange={(e) => setNetworkFilter(e.target.value as 'ALL' | CardNetwork)}
+              className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700"
+            >
+              <option value="ALL">All Networks</option>
+              <option value="VISA">VISA</option>
+              <option value="MASTERCARD">MASTERCARD</option>
+              <option value="RUPAY">RUPAY</option>
+              <option value="AMEX">AMEX</option>
+            </select>
           </div>
-          {summary.urgentNetwork.length === 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {(['ALL', 'MISSED', 'RED', 'AMBER'] as const).map((sev) => (
+              <button
+                key={sev}
+                type="button"
+                onClick={() => setAlertFilter(sev)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
+                  alertFilter === sev
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {sev === 'ALL'
+                  ? `All (${summary.urgentNetwork.length})`
+                  : sev === 'MISSED'
+                  ? `Missed (${summary.missedCount})`
+                  : sev === 'RED'
+                  ? `Red ≤24h (${summary.redCount})`
+                  : `Amber ≤72h (${summary.amberCount})`}
+              </button>
+            ))}
+          </div>
+          {filteredUrgent.length === 0 ? (
             <div className="text-xs text-slate-500 py-6 text-center">
-              No Amber, Red, or Missed network deadlines right now.
+              No matching Amber, Red, or Missed network deadlines right now.
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
-              {summary.urgentNetwork.map(({ dispute: d, clocks: c }) => (
-                <button
+            <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto pr-1">
+              {filteredUrgent.map(({ dispute: d, clocks: c }) => (
+                <div
                   key={d.id}
-                  type="button"
                   onClick={() => openCaseInQueue(d.id)}
-                  className="w-full py-2.5 px-2 -mx-2 rounded-md hover:bg-slate-50 flex items-center justify-between gap-3 text-left transition-colors"
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => e.key === 'Enter' && openCaseInQueue(d.id)}
+                  className="w-full py-2.5 px-2 rounded-md hover:bg-slate-50 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-mono font-semibold text-blue-800">{d.caseRef}</span>
                       <span className="text-[11px] font-medium text-slate-500">{d.network}</span>
                       <StatusBadge state={d.state} />
@@ -258,11 +403,22 @@ export const OperationsHomePage: React.FC = () => {
                       {d.merchantName} • {d.customerName}
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-xs font-bold text-slate-900 tabular-nums">
-                      ₹{d.amountInr.toLocaleString('en-IN')}
-                    </div>
-                    <div
+                  <div className="flex items-center gap-2 shrink-0">
+                    {canQueueBatch && d.state === 'READY_TO_FILE' && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleQuickQueue(e, d.id, d.caseRef)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-semibold"
+                        title="Queue directly for today's 17:00 IST Daily Network Batch"
+                      >
+                        <Send className="w-3 h-3" /> Queue
+                      </button>
+                    )}
+                    <div className="text-right">
+                      <div className="text-xs font-bold text-slate-900 tabular-nums">
+                        ₹{d.amountInr.toLocaleString('en-IN')}
+                      </div>
+                      <div
                       className={`text-[11px] font-semibold tabular-nums ${
                         c.networkAlert === 'MISSED' || c.networkAlert === 'RED'
                           ? 'text-red-700'
@@ -274,7 +430,8 @@ export const OperationsHomePage: React.FC = () => {
                         : `Missed (${Math.abs(c.hoursToCutoff)}h)`}
                     </div>
                   </div>
-                </button>
+                  </div>
+                </div>
               ))}
             </div>
           )}
@@ -282,21 +439,40 @@ export const OperationsHomePage: React.FC = () => {
 
         {/* RBI Statutory Watchlist */}
         <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
               <ShieldAlert className="w-4 h-4 text-amber-600" />
               RBI Breach &amp; Watchlist Queue (T+8 / T+75)
             </h2>
-            <span className="text-xs text-slate-500">Top {summary.rbiWatchlist.length}</span>
+            <div className="flex gap-1">
+              {(['ALL', 'PC_T10', 'RES_T90'] as const).map((rf) => (
+                <button
+                  key={rf}
+                  type="button"
+                  onClick={() => setRbiFilter(rf)}
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                    rbiFilter === rf
+                      ? 'bg-amber-700 text-white border-amber-700'
+                      : 'bg-slate-50 text-slate-600 border-slate-200'
+                  }`}
+                >
+                  {rf === 'ALL'
+                    ? `All (${summary.rbiWatchlist.length})`
+                    : rf === 'PC_T10'
+                    ? 'T+8/10 PC'
+                    : 'T+75/90 Res'}
+                </button>
+              ))}
+            </div>
           </div>
-          {summary.rbiWatchlist.length === 0 ? (
+          {filteredRbi.length === 0 ? (
             <div className="text-xs text-slate-500 py-6 text-center flex items-center justify-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              No disputes currently on the RBI Breach Watchlist.
+              No disputes currently match this RBI Breach Watchlist filter.
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
-              {summary.rbiWatchlist.map(({ dispute: d, clocks: c }) => (
+            <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto pr-1">
+              {filteredRbi.map(({ dispute: d, clocks: c }) => (
                 <button
                   key={d.id}
                   type="button"
