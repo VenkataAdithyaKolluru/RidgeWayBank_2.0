@@ -338,17 +338,17 @@ export const OperationsHomePage: React.FC = () => {
       {summary.urgentNetwork.length > 0 && (() => {
         const top = summary.urgentNetwork[0]!;
         return (
-          <div className="rounded-xl border border-red-200 bg-gradient-to-r from-red-50/80 via-white to-amber-50/60 p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+          <div className="rounded-md border border-[#d1d9e0] dark:border-[#30363d] border-l-4 border-l-[#cf222e] dark:border-l-[#da3633] bg-white dark:bg-[#161b22] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-red-700 flex items-center gap-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#cf222e] dark:text-[#ff7b72] flex items-center gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5" />
                 Recommended Next Case (Highest RBI &amp; 17:00 IST Urgency)
               </div>
-              <div className="text-sm font-bold text-slate-900">
+              <div className="text-sm font-semibold text-slate-900 dark:text-[#f0f6fc]">
                 {top.dispute.caseRef} — {top.dispute.merchantName} (₹
                 {top.dispute.amountInr.toLocaleString('en-IN')})
               </div>
-              <div className="text-xs text-slate-600">
+              <div className="text-xs text-slate-600 dark:text-[#8b949e]">
                 {top.dispute.network} •{' '}
                 {top.clocks.networkAlert === 'MISSED'
                   ? `Missed 17:00 IST cut-off (${Math.abs(top.clocks.hoursToCutoff)}h ago)`
@@ -360,7 +360,7 @@ export const OperationsHomePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openCaseInQueue(top.dispute.id)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-semibold text-white transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#cf222e] hover:bg-[#a40e26] dark:bg-[#da3633] dark:hover:bg-[#b62324] text-xs font-semibold text-white transition-colors"
               >
                 Action Now <ArrowRight className="w-3.5 h-3.5" />
               </button>

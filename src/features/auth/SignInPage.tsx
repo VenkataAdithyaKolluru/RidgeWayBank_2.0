@@ -152,10 +152,10 @@ export const SignInPage: React.FC = () => {
 
             <div className="rounded-md bg-[#161b22] border border-[#30363d] p-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#238636]/20 border border-[#238636]/50 text-[#3fb950]">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#11221a] border border-[#235733] text-[#3fb950]">
                   {activePillar.badge}
                 </span>
-                <span className="text-[11px] font-mono text-[#79c0ff] bg-[#388bfd]/15 border border-[#388bfd]/30 px-2 py-0.5 rounded-md tabular-nums">
+                <span className="text-[11px] font-mono text-[#79c0ff] bg-[#121d2f] border border-[#264875] px-2 py-0.5 rounded-md tabular-nums">
                   {activePillar.metric}
                 </span>
               </div>
