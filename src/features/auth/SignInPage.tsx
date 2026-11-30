@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Shield, Lock, UserCheck, ArrowRight, ArrowLeft, KeyRound, Mail } from 'lucide-react';
 import { DEMO_ACCOUNTS, useAppStore } from '../../state/useAppStore';
+import { ThemeToggleButton } from '../../state/useTheme';
 import { defaultRouteForRole } from '../../components/AppShell';
 import type { Role } from '../../domain/types';
 
@@ -59,7 +60,10 @@ export const SignInPage: React.FC = () => {
       </div>
 
       {/* Right Login Interface */}
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
+      <div className="flex-1 flex flex-col justify-center items-center p-6 lg:p-10 relative">
+        <div className="absolute top-5 right-5">
+          <ThemeToggleButton />
+        </div>
         <div className="w-full max-w-lg bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-sm space-y-5 animate-fade-in-up">
           {!showCredentials ? (
             <>

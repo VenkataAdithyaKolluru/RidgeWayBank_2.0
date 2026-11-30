@@ -20,6 +20,7 @@ import {
   Home,
 } from 'lucide-react';
 import { DEMO_ACCOUNTS, useAppStore } from '../state/useAppStore';
+import { ThemeToggleButton } from '../state/useTheme';
 import { cardPlatformRateLimiter } from '../services/rateLimiter';
 import { cardPlatformService } from '../services/cardPlatform';
 import { StaffHelpChatbot } from './StaffHelpChatbot';
@@ -108,7 +109,7 @@ export const AppShell: React.FC = () => {
   const showInfraTelemetry = ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'ADMINISTRATOR'].includes(currentUser.role);
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col lg:flex-row">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#f4f6fb] dark:bg-[#070b14] text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row">
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs lg:hidden"
@@ -117,21 +118,21 @@ export const AppShell: React.FC = () => {
         />
       )}
 
-      {/* Deep Indigo-Slate Enterprise Sidebar */}
+      {/* Fixed-Viewport Midnight Sidebar */}
       <aside
         className={`${
           mobileMenuOpen ? 'fixed inset-y-0 left-0 z-50 flex' : 'hidden'
-        } lg:flex lg:w-60 lg:flex-col lg:shrink-0 border-r border-slate-800/80 bg-slate-950 text-slate-100`}
+        } lg:flex lg:w-60 lg:h-screen lg:sticky lg:top-0 lg:flex-col lg:shrink-0 border-r border-slate-800/90 bg-[#0b1120] text-slate-100`}
       >
-        <div className="w-60 flex flex-col h-full bg-slate-950">
-          <div className="px-4 py-3.5 border-b border-slate-800/80 flex items-center justify-between">
+        <div className="w-60 flex flex-col h-full bg-[#0b1120]">
+          <div className="px-4 py-3.5 border-b border-slate-800/80 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center shadow-sm shadow-indigo-950/50">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-sm shadow-indigo-950/60">
                 <Shield className="w-4 h-4 text-white" />
               </div>
               <div>
                 <div className="text-sm font-bold tracking-tight text-white">Ridgeway Bank</div>
-                <div className="text-[11px] font-medium text-indigo-300/80">Card Disputes Ops</div>
+                <div className="text-[11px] font-medium text-sky-300/80">Card Disputes Ops</div>
               </div>
             </div>
             <button
@@ -144,7 +145,7 @@ export const AppShell: React.FC = () => {
             </button>
           </div>
 
-          <nav className="flex-1 p-2.5 space-y-0.5 overflow-y-auto" aria-label="Role Navigation">
+          <nav className="flex-1 min-h-0 p-2.5 space-y-0.5 overflow-y-auto" aria-label="Role Navigation">
             {visibleNav.map((item) => (
               <NavLink
                 key={item.to}
@@ -153,8 +154,8 @@ export const AppShell: React.FC = () => {
                 className={({ isActive }) =>
                   `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${
                     isActive
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-900'
+                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
                   }`
                 }
               >
@@ -164,8 +165,8 @@ export const AppShell: React.FC = () => {
             ))}
           </nav>
 
-          <div className="p-3 border-t border-slate-800/80 space-y-2 bg-slate-900/50">
-            <div className="text-xs text-slate-400 px-1">
+          <div className="p-3 border-t border-slate-800/80 space-y-2 bg-slate-900/60 shrink-0">
+            <div className="text-xs text-slate-400 px-1 truncate">
               Signed in as <span className="text-white font-semibold">{currentUser.name}</span>
             </div>
             <button
@@ -174,18 +175,18 @@ export const AppShell: React.FC = () => {
                 signOut();
                 navigate('/');
               }}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 border border-slate-200/90 shadow-xs transition-all"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-slate-800/90 hover:bg-rose-950/70 text-xs font-medium text-slate-200 hover:text-rose-200 border border-slate-700/80 hover:border-rose-800/60 transition-all"
             >
-              <LogOut className="w-3.5 h-3.5 text-slate-500" /> Sign Out
+              <LogOut className="w-3.5 h-3.5" /> Sign Out
             </button>
           </div>
         </div>
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 lg:h-full">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <header className="sticky top-0 z-30 shrink-0 border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -276,13 +277,15 @@ export const AppShell: React.FC = () => {
               </>
             )}
 
+            <ThemeToggleButton />
+
             <button
               type="button"
               onClick={() => {
                 signOut();
                 navigate('/');
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white hover:bg-red-50 text-xs font-semibold text-slate-700 hover:text-red-700 border border-slate-200 hover:border-red-200 transition-colors"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-red-50 dark:hover:bg-red-950/50 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-red-700 dark:hover:text-red-300 border border-slate-200 dark:border-slate-700 hover:border-red-200 transition-colors"
               title="Log out and return to Sign In"
             >
               <LogOut className="w-3.5 h-3.5" /> Log Out
@@ -291,12 +294,12 @@ export const AppShell: React.FC = () => {
         </header>
 
         {burstNote && (
-          <div className="bg-blue-50 border-b border-blue-200 px-4 py-1.5 text-xs text-blue-900">
+          <div className="bg-blue-50 border-b border-blue-200 px-4 py-1.5 text-xs text-blue-900 shrink-0">
             Rate Limiter Telemetry: {burstNote} — excess traffic routed to CloudWarehouseService cache without errors.
           </div>
         )}
 
-        <main className={`flex-1 ${isCustomer ? 'px-4 py-3' : 'px-5 py-4'} overflow-x-hidden`}>
+        <main className={`flex-1 ${isCustomer ? 'px-4 py-3' : 'px-5 py-4'} overflow-y-auto overflow-x-hidden`}>
           <Outlet />
         </main>
         <StaffHelpChatbot />

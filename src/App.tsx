@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useAppStore } from './state/useAppStore';
+import { ThemeProvider } from './state/useTheme';
 import { AppShell, defaultRouteForRole } from './components/AppShell';
 import { RoleGuard } from './components/RoleGuard';
 import { SignInPage } from './features/auth/SignInPage';
@@ -23,7 +24,8 @@ export const App: React.FC = () => {
   const { currentUser } = useAppStore();
 
   return (
-    <BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
       <Routes>
         <Route
           path="/"
@@ -167,6 +169,7 @@ export const App: React.FC = () => {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
+    </ThemeProvider>
   );
 };
 
