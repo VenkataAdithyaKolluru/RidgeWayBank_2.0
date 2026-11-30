@@ -162,6 +162,9 @@ export interface Dispute {
 export interface Merchant {
   id: string;
   tradingName: string;
+  registeredName?: string;
+  brandName?: string;
+  address?: string;
   rawDescriptor: string;
   city: string;
   category: string;
@@ -187,6 +190,12 @@ export interface Transaction {
   network: CardNetwork;
   merchantId: string;
   merchantName: string;
+  merchantRegisteredName?: string;
+  merchantBrandName?: string;
+  merchantAddress?: string;
+  mcc?: string;
+  terminalId?: string;
+  paymentChannel?: string;
   rawDescriptor: string;
   merchantCity: string;
   merchantCategory: string;

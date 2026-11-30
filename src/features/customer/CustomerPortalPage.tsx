@@ -8,6 +8,10 @@ import {
   Upload,
   CheckCircle2,
   Ban,
+  Building2,
+  Clock,
+  CreditCard,
+  Hash,
 } from 'lucide-react';
 import { useAppStore } from '../../state/useAppStore';
 import { IntakeSchema } from '../../services/disputeService';
@@ -145,7 +149,24 @@ export const CustomerPortalPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto space-y-4 pb-8">
+    <div className="max-w-xl mx-auto space-y-4 pb-8">
+      {/* Cardholder Header */}
+      <div className="rounded-xl bg-gradient-to-r from-slate-900 to-blue-950 text-white p-4 shadow-md flex items-center justify-between gap-3">
+        <div>
+          <div className="text-[11px] uppercase tracking-wider text-blue-200 font-semibold">
+            Ridgeway Cardholder Portal
+          </div>
+          <div className="text-base font-bold mt-0.5">{currentUser?.name ?? 'Cardholder'}</div>
+          <div className="text-xs text-slate-300 mt-0.5">
+            {myTransactions[0]?.network ?? 'VISA'} {myTransactions[0]?.maskedPan ?? '•••• 4821'} •{' '}
+            {myDisputes.length} active/past disputes
+          </div>
+        </div>
+        <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center">
+          <CreditCard className="w-5 h-5 text-blue-200" />
+        </div>
+      </div>
+
       {/* Legal & Conduct Policy Banner */}
       <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 flex items-start gap-2.5 text-xs text-amber-900">
         <Ban className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -193,48 +214,106 @@ export const CustomerPortalPage: React.FC = () => {
 
       {/* Merchant Clarity Gate Card */}
       {clarityTx && (
-        <div className="rounded-xl border border-blue-200 bg-white p-4 space-y-3 shadow-md">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-blue-800">
-            Merchant Clarity Gate
+        <div className="rounded-xl border border-blue-200 bg-white p-5 space-y-4 shadow-lg">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-800 bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-full">
+              <Sparkles className="w-3 h-3" /> Merchant &amp; Transaction Clarity Gate
+            </span>
+            <span className="text-xs font-mono text-slate-500">{clarityTx.id}</span>
           </div>
-          <div className="flex items-start justify-between gap-2">
+
+          <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
-              <div className="text-base font-bold text-slate-900 flex items-center gap-1.5">
-                <ShoppingBag className="w-4 h-4 text-blue-800" />
-                {clarityTx.merchantName}
+              <div className="text-xs font-medium text-slate-500">Brand Name</div>
+              <div className="text-lg font-bold text-slate-900 flex items-center gap-2 mt-0.5">
+                <ShoppingBag className="w-4 h-4 text-blue-800 shrink-0" />
+                {clarityTx.merchantBrandName ?? clarityTx.merchantName}
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">
-                Statement descriptor: <span className="font-mono">{clarityTx.rawDescriptor}</span>
+              <div className="text-xs text-slate-500 mt-1">
+                Statement descriptor:{' '}
+                <span className="font-mono font-semibold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
+                  {clarityTx.rawDescriptor}
+                </span>
               </div>
             </div>
-            <div className="text-base font-bold text-slate-900 tabular-nums">
-              ₹{clarityTx.amountInr.toLocaleString('en-IN')}
+            <div className="text-right">
+              <div className="text-xs font-medium text-slate-500">Amount</div>
+              <div className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                ₹{clarityTx.amountInr.toLocaleString('en-IN')}
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 text-xs text-slate-700">
-            <span className="inline-flex items-center gap-1 bg-slate-100 px-2 py-1 rounded-md">
-              <MapPin className="w-3 h-3 text-blue-800" /> {clarityTx.merchantCity}
-            </span>
-            <span className="bg-slate-100 px-2 py-1 rounded-md">{clarityTx.merchantCategory}</span>
-            <span className="inline-flex items-center gap-1 bg-slate-100 px-2 py-1 rounded-md">
-              <ShieldCheck className="w-3 h-3 text-emerald-600" />{' '}
-              {clarityTx.authMethod.replace(/_/g, ' ')}
-            </span>
+          {/* Detailed Transaction & Merchant Metadata */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-3 space-y-1">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-blue-800" /> Registered Legal Name
+              </div>
+              <div className="font-semibold text-slate-900">
+                {clarityTx.merchantRegisteredName ?? `${clarityTx.merchantName} Commerce Pvt. Ltd.`}
+              </div>
+              <div className="text-slate-500">
+                {clarityTx.merchantCategory} • MCC {clarityTx.mcc ?? '5999'}
+              </div>
+            </div>
+
+            <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-3 space-y-1">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-blue-800" /> Date &amp; Time (IST)
+              </div>
+              <div className="font-semibold text-slate-900 tabular-nums">
+                {new Date(clarityTx.transactionDate).toLocaleString('en-IN', {
+                  day: '2-digit',
+                  month: 'short',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  hour12: true,
+                  timeZone: 'Asia/Kolkata',
+                })}{' '}
+                IST
+              </div>
+              <div className="text-slate-500">
+                {clarityTx.network} {clarityTx.maskedPan}
+              </div>
+            </div>
+
+            <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-3 space-y-1">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-blue-800" /> Merchant Address
+              </div>
+              <div className="font-medium text-slate-800">
+                {clarityTx.merchantAddress ?? `${clarityTx.merchantCity}, India`}
+              </div>
+            </div>
+
+            <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-3 space-y-1">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Auth &amp; Terminal
+              </div>
+              <div className="font-semibold text-slate-900">
+                {clarityTx.paymentChannel ?? clarityTx.authMethod.replace(/_/g, ' ')}
+              </div>
+              <div className="text-slate-500 font-mono flex items-center gap-1">
+                <Hash className="w-3 h-3" /> {clarityTx.terminalId ?? 'TID-ONLINE'} •{' '}
+                {clarityTx.authMethod.replace(/_/g, ' ')}
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
             <button
               type="button"
               onClick={handleRecogniseNow}
-              className="w-full py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white"
+              className="w-full py-2.5 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white transition-colors shadow-xs"
             >
               I recognise this now
             </button>
             <button
               type="button"
               onClick={handleContinueDispute}
-              className="w-full py-2.5 rounded-lg bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 border border-slate-300"
+              className="w-full py-2.5 px-3 rounded-lg bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 border border-slate-300 transition-colors"
             >
               Still don&apos;t recognise, raise dispute
             </button>
@@ -434,14 +513,22 @@ export const CustomerPortalPage: React.FC = () => {
                   </div>
                 </div>
               </div>
-              <div className="flex items-center justify-between pt-1 border-t border-slate-100">
-                <span className="text-[11px] text-slate-500">
-                  {tx.transactionDate.slice(0, 10)} • {tx.maskedPan}
+              <div className="flex items-center justify-between pt-1.5 border-t border-slate-100">
+                <span className="text-[11px] text-slate-500 tabular-nums">
+                  {new Date(tx.transactionDate).toLocaleString('en-IN', {
+                    day: '2-digit',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true,
+                    timeZone: 'Asia/Kolkata',
+                  })}{' '}
+                  IST • {tx.maskedPan}
                 </span>
                 <button
                   type="button"
                   onClick={() => handleOpenClarity(tx)}
-                  className="text-xs font-semibold text-blue-800 hover:text-blue-900"
+                  className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-blue-800 transition-colors"
                 >
                   I don&apos;t recognise this
                 </button>

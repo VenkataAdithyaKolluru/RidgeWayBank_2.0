@@ -246,9 +246,23 @@ export function generateSeedData(seed = 20261129): SeedDataBundle {
   const MS_PER_DAY = 86_400_000;
 
   // 1. 40 Merchants
+  const STREET_AREAS = [
+    '12th Main Road, Indiranagar',
+    'Linking Road, Bandra West',
+    'Connaught Place, Block B',
+    'Anna Salai, Teynampet',
+    'Jubilee Hills, Road No. 36',
+    'FC Road, Shivajinagar',
+    'Park Street, Sector 5',
+    'CG Road, Navrangpura',
+  ];
+
   const merchants: Merchant[] = MERCHANT_TEMPLATES.map((t, idx) => ({
     id: `m_${String(idx + 1).padStart(2, '0')}`,
     tradingName: t[0],
+    brandName: t[0],
+    registeredName: `${t[0]} Commerce Pvt. Ltd.`,
+    address: `${14 + idx * 3}, ${STREET_AREAS[idx % STREET_AREAS.length]!}, ${t[2]}`,
     rawDescriptor: t[1],
     city: t[2],
     category: t[3],
@@ -278,8 +292,16 @@ export function generateSeedData(seed = 20261129): SeedDataBundle {
     const cust = customers[idx % customers.length]!;
     const merch = merchants[Math.floor(rng() * merchants.length)]!;
     const daysAgo = Math.floor(rng() * 140) + 1;
-    const txDate = new Date(nowMs - daysAgo * MS_PER_DAY).toISOString();
+    const minutesOffset = Math.floor(rng() * 14) * 65 + 480; // daytime/evening IST spread
+    const txDate = new Date(nowMs - daysAgo * MS_PER_DAY - minutesOffset * 60_000).toISOString();
     const amountInr = Math.round((250 + rng() * 48000) / 10) * 10;
+    const authMethod = pick(rng, AUTH_METHODS);
+    const paymentChannel =
+      authMethod === '3DS'
+        ? 'Online 3-D Secure Checkout'
+        : authMethod === 'CHIP_AND_PIN'
+        ? 'In-Store POS Chip & PIN'
+        : 'UPI on Credit App';
     return {
       id: `tx_${String(idx + 1).padStart(4, '0')}`,
       customerId: cust.id,
@@ -288,12 +310,18 @@ export function generateSeedData(seed = 20261129): SeedDataBundle {
       network: cust.network,
       merchantId: merch.id,
       merchantName: merch.tradingName,
+      merchantRegisteredName: merch.registeredName,
+      merchantBrandName: merch.brandName,
+      merchantAddress: merch.address,
+      mcc: merch.mcc,
+      terminalId: `TID-${100000 + idx * 7}`,
+      paymentChannel,
       rawDescriptor: merch.rawDescriptor,
       merchantCity: merch.city,
       merchantCategory: merch.category,
       amountInr,
       transactionDate: txDate,
-      authMethod: pick(rng, AUTH_METHODS),
+      authMethod,
       isDisputed: idx < 300,
     };
   });
