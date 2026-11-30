@@ -1,5 +1,4 @@
 import React, { useMemo, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   Bot,
   CheckCircle2,
@@ -22,6 +21,7 @@ import { DisputeTimeline } from '../../components/DisputeTimeline';
 import { AgentRecommendationCard } from '../../components/AgentRecommendationCard';
 import { InlineAgentStatus } from '../../components/InlineAgentStatus';
 import { AnalystSequentialPipeline } from './AnalystSequentialPipeline';
+import { SupervisorWorkbench } from './SupervisorWorkbench';
 import { evaluateDualClocks, isOnRbiBreachWatchlist } from '../../domain/deadlines';
 import { evaluateProvisionalCreditTier, hasPermission } from '../../domain/permissions';
 import { getMissingEvidence, isEvidenceComplete } from '../../domain/stateMachine';
@@ -108,7 +108,6 @@ const AgentAssistBtn: React.FC<{
 );
 
 export const DisputesQueuePage: React.FC = () => {
-  const navigate = useNavigate();
   const {
     currentUser,
     disputes,
@@ -139,7 +138,9 @@ export const DisputesQueuePage: React.FC = () => {
 
   const filtered = useMemo(() => {
     const isAnalyst = currentUser?.role === 'DISPUTE_ANALYST';
+    const isSupervisor = currentUser?.role === 'OPS_SUPERVISOR';
     const analystStates = ['RAISED', 'CATEGORISED', 'EVIDENCE_GATHERING', 'AWAITING_CUSTOMER_INFO'];
+    const supervisorStates = ['PROVISIONAL_CREDIT_DECISION', 'READY_TO_FILE'];
     const seenRefs = new Set<string>();
 
     const list = disputes.filter((d) => {
@@ -147,6 +148,7 @@ export const DisputesQueuePage: React.FC = () => {
       seenRefs.add(d.caseRef);
 
       if (isAnalyst && !analystStates.includes(d.state)) return false;
+      if (isSupervisor && filter === 'ALL' && !supervisorStates.includes(d.state)) return false;
 
       if (search.trim()) {
         const q = search.toLowerCase();
@@ -480,7 +482,9 @@ export const DisputesQueuePage: React.FC = () => {
                   <span className="text-xs font-mono font-semibold text-blue-800">
                     {d.caseRef} • {d.network}
                   </span>
-                  {currentUser.role !== 'DISPUTE_ANALYST' && <StatusBadge state={d.state} />}
+                  {!['DISPUTE_ANALYST', 'OPS_SUPERVISOR'].includes(currentUser.role) && (
+                    <StatusBadge state={d.state} />
+                  )}
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="font-semibold text-slate-900 truncate">{d.merchantName}</span>
@@ -601,6 +605,20 @@ export const DisputesQueuePage: React.FC = () => {
                   );
                 }}
               />
+            ) : currentUser.role === 'OPS_SUPERVISOR' ? (
+              <SupervisorWorkbench
+                key={selected.id}
+                dispute={selected}
+                onSentToBatch={(id) => {
+                  const nextItem = filtered.find((d) => d.id !== id);
+                  setSelectedDisputeId(nextItem?.id ?? null);
+                  showMsg(
+                    'OK',
+                    `Sent ${selected.caseRef} to Daily 17:00 IST Batch Queue.`
+                  );
+                }}
+                onStatusMsg={showMsg}
+              />
             ) : (
               <>
             {/* Sequential Enterprise Banking Pipeline */}
@@ -658,24 +676,11 @@ export const DisputesQueuePage: React.FC = () => {
                           : `Low Confidence (${confPct}%) — Manual Check Required`}
                       </span>
                       <span className="ml-2 text-[11px] opacity-90">
-                        {currentUser.role === 'OPS_SUPERVISOR'
-                          ? pcTier?.requiresSupervisor
-                            ? 'Supervisor Maker-Checker Gate Active'
-                            : 'Supervisor Fast-Approve & Batch Eligible'
-                          : pcTier?.requiresSupervisor
-                          ? 'Forward to Ops Supervisor for final approval'
-                          : 'Analyst can confirm low-value PC & stage'}
+                        {pcTier?.requiresSupervisor
+                          ? 'Requires Ops Supervisor approval'
+                          : 'Standard workflow tier'}
                       </span>
                     </div>
-                    {currentUser.role === 'OPS_SUPERVISOR' && (
-                      <button
-                        type="button"
-                        onClick={() => navigate('/batch')}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-[11px] font-semibold text-slate-800"
-                      >
-                        Open Batch Exporter <ArrowRight className="w-3 h-3" />
-                      </button>
-                    )}
                   </div>
                 </div>
               );
@@ -1089,14 +1094,12 @@ export const DisputesQueuePage: React.FC = () => {
                   {selected.state === 'READY_TO_FILE' && (
                     <ActionBtn
                       onClick={() =>
-                        handleTransition('QUEUED_FOR_DAILY_BATCH', 'Agentic Supervisor Approve & Queued for 17:00 IST Batch')
+                        handleTransition('QUEUED_FOR_DAILY_BATCH', 'Queued for 17:00 IST bulk batch')
                       }
                       variant="teal"
                       icon={<ArrowRight className="w-3.5 h-3.5" />}
                     >
-                      {currentUser.role === 'OPS_SUPERVISOR'
-                        ? 'Agentic Approve & Send to Batch'
-                        : 'Queue for Daily Batch'}
+                      Queue for Daily Batch
                     </ActionBtn>
                   )}
                   {selected.state === 'FILED_WITH_NETWORK' && (
