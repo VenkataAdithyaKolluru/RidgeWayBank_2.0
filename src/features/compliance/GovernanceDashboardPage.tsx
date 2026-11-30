@@ -134,8 +134,8 @@ export const GovernanceDashboardPage: React.FC = () => {
           <div className="text-2xl font-bold text-amber-800 mt-1 tabular-nums">
             {metrics.t90CompFlag}
           </div>
-          <div className="text-[11px] text-amber-800/80 mt-0.5">
-            Ombudsman latest: {metrics.latestOmb?.complaintsCount ?? 0}/mo
+          <div className="text-[11px] text-amber-800/80 mt-0.5 tabular-nums">
+            {metrics.watchlistCount} total on RBI Watchlist
           </div>
         </div>
 

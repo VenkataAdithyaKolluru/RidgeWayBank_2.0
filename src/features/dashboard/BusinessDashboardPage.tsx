@@ -12,7 +12,7 @@ import {
 } from 'recharts';
 import { TrendingDown, TrendingUp, ShieldCheck, Sparkles, Loader2 } from 'lucide-react';
 import { useAppStore } from '../../state/useAppStore';
-import { evaluateDualClocks } from '../../domain/deadlines';
+import { evaluateDualClocks, isOnRbiBreachWatchlist } from '../../domain/deadlines';
 import { agentRunner } from '../../services/agentRunner';
 import { InlineAgentStatus } from '../../components/InlineAgentStatus';
 import type { CardNetwork } from '../../domain/types';
@@ -23,8 +23,6 @@ export const BusinessDashboardPage: React.FC = () => {
   const {
     disputes,
     deflectionCount,
-    monthlyMetrics,
-    ombudsmanRecords,
     rules,
     settings,
     agents,
@@ -37,13 +35,20 @@ export const BusinessDashboardPage: React.FC = () => {
   const totalTouches = disputes.reduce((s, d) => s + d.humanTouches, 0);
   const avgHumanTouches = disputes.length
     ? Number((totalTouches / disputes.length).toFixed(2))
-    : 1.5;
+    : 0;
   const totalRepeatContacts = disputes.reduce((s, d) => s + (d.repeatContactCount ?? 0), 0);
   const avgRepeatContacts = disputes.length
     ? Number((totalRepeatContacts / disputes.length).toFixed(2))
     : 0;
 
-  const latestMetric = monthlyMetrics[monthlyMetrics.length - 1]!;
+  const creditedCount = disputes.filter((d) => d.state === 'RESOLVED_CREDITED').length;
+  const debitedCount = disputes.filter((d) => d.state === 'RESOLVED_DEBITED').length;
+  const resolvedOutcomesCount = creditedCount + debitedCount;
+  const liveWinRatePct =
+    resolvedOutcomesCount > 0
+      ? Number(((creditedCount / resolvedOutcomesCount) * 100).toFixed(1))
+      : 0;
+
   const resolvedDurations = disputes
     .filter((d) => d.resolvedAt)
     .map((d) =>
@@ -53,7 +58,7 @@ export const BusinessDashboardPage: React.FC = () => {
   const liveMedianResolutionDays =
     resolvedDurations.length > 0
       ? Math.round(resolvedDurations[Math.floor(resolvedDurations.length / 2)]!)
-      : latestMetric.medianResolutionDays;
+      : 0;
   const agentTouchCount = disputes.reduce((s, d) => s + d.agentTouches, 0) + agentRuns.length;
 
   const stateCounts = new Map<string, number>();
@@ -64,6 +69,28 @@ export const BusinessDashboardPage: React.FC = () => {
     state: state.replace(/_/g, ' ').slice(0, 14),
     count,
   }));
+
+  const monthlyPortfolioTrend = useMemo(() => {
+    const byMonth = new Map<
+      string,
+      { month: string; raised: number; rbiWatchlist: number; missedCutoff: number }
+    >();
+    for (const d of disputes) {
+      const month = d.raisedAt.slice(0, 7);
+      const entry = byMonth.get(month) ?? {
+        month,
+        raised: 0,
+        rbiWatchlist: 0,
+        missedCutoff: 0,
+      };
+      entry.raised += 1;
+      const c = evaluateDualClocks(d, settings.simulatedNowIso, rules);
+      if (isOnRbiBreachWatchlist(c)) entry.rbiWatchlist += 1;
+      if (c.networkAlert === 'MISSED' || d.missedDeadline) entry.missedCutoff += 1;
+      byMonth.set(month, entry);
+    }
+    return Array.from(byMonth.values()).sort((a, b) => a.month.localeCompare(b.month));
+  }, [disputes, rules, settings.simulatedNowIso]);
 
   // Dynamic Network Deadline Hit Map computed from actual disputes + evaluateDualClocks
   const heatmap = useMemo(() => {
@@ -112,9 +139,11 @@ export const BusinessDashboardPage: React.FC = () => {
   }, [disputes, rules, settings.simulatedNowIso]);
 
   const totalMissedExposureInr = heatmap.reduce((s, h) => s + h.atRiskExposureInr, 0);
-  const estimatedWriteOffAvoidedCr = Number(
-    Math.max(8.5, 19.0 - totalMissedExposureInr / 1_000_000).toFixed(1)
-  );
+  const totalPortfolioExposureInr = disputes.reduce((s, d) => s + d.amountInr, 0);
+  const atRiskSharePct =
+    totalPortfolioExposureInr > 0
+      ? Number(((totalMissedExposureInr / totalPortfolioExposureInr) * 100).toFixed(1))
+      : 0;
 
   const handleRunExecutiveBrief = async () => {
     if (execBriefLoading) return;
@@ -144,9 +173,8 @@ export const BusinessDashboardPage: React.FC = () => {
             Executive Business Dashboard
           </h1>
           <p className="text-xs text-slate-500">
-            Active dispute counts and deadline heatmaps reflect live prototype state; historical
-            monthly trends, Ombudsman series, and ₹19 Cr baseline comparisons use synthetic
-            scenario data.
+            All KPIs, charts, and Network Deadline Hit Maps below are computed directly from the{' '}
+            {disputes.length} synthetic cohort disputes in live state.
           </p>
         </div>
         <button
@@ -169,23 +197,23 @@ export const BusinessDashboardPage: React.FC = () => {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500">Write-Off Avoided (Est.)</div>
-          <div className="text-xl font-bold text-emerald-700 mt-1 tabular-nums">
-            ₹{estimatedWriteOffAvoidedCr} Cr/yr
+          <div className="text-[11px] font-medium text-slate-500">At-Risk Deadline Exposure</div>
+          <div className="text-xl font-bold text-red-700 mt-1 tabular-nums">
+            ₹{(totalMissedExposureInr / 100_000).toFixed(2)} L
           </div>
-          <div className="text-[11px] text-emerald-700 flex items-center gap-1 mt-0.5">
-            <TrendingDown className="w-3 h-3" /> vs ₹19 Cr (9%) baseline
+          <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 tabular-nums">
+            <TrendingDown className="w-3 h-3 text-red-600" /> {atRiskSharePct}% of portfolio exposure
           </div>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500">Representment Win Rate</div>
+          <div className="text-[11px] font-medium text-slate-500">Resolved Credit Rate</div>
           <div className="text-xl font-bold text-blue-800 mt-1 tabular-nums">
-            {latestMetric.representmentWinRatePct}%
+            {liveWinRatePct}%
           </div>
           <div className="text-[11px] text-emerald-700 flex items-center gap-1 mt-0.5 tabular-nums">
-            <TrendingUp className="w-3 h-3" /> +
-            {(latestMetric.representmentWinRatePct - 78).toFixed(1)}% vs 78% baseline
+            <TrendingUp className="w-3 h-3" /> {creditedCount} credited / {resolvedOutcomesCount}{' '}
+            resolved
           </div>
         </div>
 
@@ -256,11 +284,11 @@ export const BusinessDashboardPage: React.FC = () => {
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
           <h2 className="text-sm font-semibold text-slate-900">
-            RBI Ombudsman Complaint Trend (~1,900/qtr, +40%/yr Baseline)
+            Monthly Cohort Volume, RBI Watchlist &amp; Missed Cut-Offs (Live Computed)
           </h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={ombudsmanRecords}>
+              <LineChart data={monthlyPortfolioTrend}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="month" tick={{ fill: '#64748b', fontSize: 11 }} />
                 <YAxis tick={{ fill: '#64748b', fontSize: 11 }} />
@@ -275,16 +303,23 @@ export const BusinessDashboardPage: React.FC = () => {
                 />
                 <Line
                   type="monotone"
-                  dataKey="complaintsCount"
-                  name="Complaints"
-                  stroke="#059669"
+                  dataKey="raised"
+                  name="Disputes Raised"
+                  stroke="#1e40af"
                   strokeWidth={2}
                 />
                 <Line
                   type="monotone"
-                  dataKey="rbiEscalations"
-                  name="RBI Escalations"
+                  dataKey="rbiWatchlist"
+                  name="RBI Watchlist"
                   stroke="#d97706"
+                  strokeWidth={2}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="missedCutoff"
+                  name="Missed 17:00 IST"
+                  stroke="#dc2626"
                   strokeWidth={2}
                 />
               </LineChart>
