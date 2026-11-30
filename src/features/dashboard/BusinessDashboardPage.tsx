@@ -71,14 +71,19 @@ export const BusinessDashboardPage: React.FC = () => {
   }));
 
   const monthlyPortfolioTrend = useMemo(() => {
-    const byMonth = new Map<
+    const byWeek = new Map<
       string,
       { month: string; raised: number; rbiWatchlist: number; missedCutoff: number }
     >();
     for (const d of disputes) {
-      const month = d.raisedAt.slice(0, 7);
-      const entry = byMonth.get(month) ?? {
-        month,
+      const dt = new Date(d.raisedAt);
+      // Group into weekly cohort buckets (Monday start YYYY-MM-DD) for clear chronological trend
+      const day = dt.getUTCDay();
+      const diffToMonday = day === 0 ? -6 : 1 - day;
+      const weekStart = new Date(dt.getTime() + diffToMonday * 86_400_000);
+      const bucket = weekStart.toISOString().slice(5, 10); // MM-DD
+      const entry = byWeek.get(bucket) ?? {
+        month: bucket,
         raised: 0,
         rbiWatchlist: 0,
         missedCutoff: 0,
@@ -87,9 +92,9 @@ export const BusinessDashboardPage: React.FC = () => {
       const c = evaluateDualClocks(d, settings.simulatedNowIso, rules);
       if (isOnRbiBreachWatchlist(c)) entry.rbiWatchlist += 1;
       if (c.networkAlert === 'MISSED' || d.missedDeadline) entry.missedCutoff += 1;
-      byMonth.set(month, entry);
+      byWeek.set(bucket, entry);
     }
-    return Array.from(byMonth.values()).sort((a, b) => a.month.localeCompare(b.month));
+    return Array.from(byWeek.values()).sort((a, b) => a.month.localeCompare(b.month));
   }, [disputes, rules, settings.simulatedNowIso]);
 
   // Dynamic Network Deadline Hit Map computed from actual disputes + evaluateDualClocks
@@ -284,7 +289,7 @@ export const BusinessDashboardPage: React.FC = () => {
 
         <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
           <h2 className="text-sm font-semibold text-slate-900">
-            Monthly Cohort Volume, RBI Watchlist &amp; Missed Cut-Offs (Live Computed)
+            Weekly Cohort Volume, RBI Watchlist &amp; Missed Cut-Offs (Live Computed)
           </h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">

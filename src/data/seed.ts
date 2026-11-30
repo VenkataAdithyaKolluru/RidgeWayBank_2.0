@@ -371,27 +371,30 @@ export function generateSeedData(seed = 20261129): SeedDataBundle {
     );
     const filingWindow = matchingRule?.filingWindowDays ?? 60;
 
-    // Craft transaction & raised dates with network-specific deadline profiles
-    let txDaysAgo = Math.floor(rng() * 32) + 2;
-    let raisedDaysAgo = Math.max(1, txDaysAgo - 2);
+    // Craft transaction & raised dates across a 120-day window so older cohorts have higher SLA/missed-cutoff rates and recent cohorts decrease over time
+    const ageRatio = (299 - idx) / 299; // 1.0 = oldest (~120d ago), 0.0 = newest (~1d ago)
+    let raisedDaysAgo = Math.max(1, Math.round(ageRatio * 115) + (idx % 3));
+    let txDaysAgo = raisedDaysAgo + 2 + Math.floor(rng() * 6);
     const activeForDeadline = !['FILED_WITH_NETWORK', 'CLOSED', 'DEFLECTED_BY_MERCHANT_CLARITY', 'RESOLVED_CREDITED', 'RESOLVED_DEBITED', 'CUSTOMER_LETTER_SENT'].includes(state);
 
     if (activeForDeadline) {
       const roll = rng();
-      // Vary urgency by network so the Network Deadline Hit Map reflects real network windows
-      const missedCutoffProb = tx.network === 'RUPAY' ? 0.14 : tx.network === 'MASTERCARD' ? 0.08 : tx.network === 'AMEX' ? 0.06 : 0.05;
-      const redProb = tx.network === 'RUPAY' ? 0.16 : tx.network === 'VISA' ? 0.12 : 0.09;
-      const amberProb = tx.network === 'MASTERCARD' ? 0.18 : tx.network === 'AMEX' ? 0.15 : 0.11;
+      // Higher missed/breach probability on older cohorts, decreasing toward recent cohorts
+      const ageFactor = 0.35 + ageRatio * 1.15;
+      const missedCutoffProb =
+        (tx.network === 'RUPAY' ? 0.12 : tx.network === 'MASTERCARD' ? 0.07 : 0.05) * ageFactor;
+      const redProb = tx.network === 'RUPAY' ? 0.14 : tx.network === 'VISA' ? 0.1 : 0.08;
+      const amberProb = tx.network === 'MASTERCARD' ? 0.16 : tx.network === 'AMEX' ? 0.13 : 0.1;
 
       if (roll < missedCutoffProb) {
-        txDaysAgo = filingWindow + 2 + Math.floor(rng() * 4);
-        raisedDaysAgo = 11 + Math.floor(rng() * 5);
-      } else if (roll < missedCutoffProb + redProb) {
+        txDaysAgo = filingWindow + 2 + Math.floor(rng() * 5);
+        raisedDaysAgo = Math.max(12, raisedDaysAgo);
+      } else if (roll < missedCutoffProb + redProb && ageRatio < 0.45) {
         txDaysAgo = Math.max(2, filingWindow - 1);
-        raisedDaysAgo = 9;
-      } else if (roll < missedCutoffProb + redProb + amberProb) {
+        raisedDaysAgo = Math.min(raisedDaysAgo, 9);
+      } else if (roll < missedCutoffProb + redProb + amberProb && ageRatio < 0.55) {
         txDaysAgo = Math.max(3, filingWindow - 2);
-        raisedDaysAgo = 8;
+        raisedDaysAgo = Math.min(raisedDaysAgo, 8);
       } else if (idx % 31 === 0 && state === 'EVIDENCE_GATHERING') {
         txDaysAgo = 82;
         raisedDaysAgo = 78;
