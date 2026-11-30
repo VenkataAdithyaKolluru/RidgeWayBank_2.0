@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { disputeService } from './disputeService';
+import { useAppStore } from '../state/useAppStore';
 import type { Dispute } from '../domain/types';
 
 const BASE_DISPUTE: Dispute = {
@@ -88,5 +89,17 @@ describe('disputeService Maker-Checker Enforcement', () => {
         nowIso: '2026-11-25T10:00:00Z',
       })
     ).rejects.toThrow(/Maker-checker violation/i);
+  });
+
+  it('tracks repeat customer contacts and appends timeline audit events', () => {
+    const target = useAppStore.getState().disputes[0]!;
+    const before = target.repeatContactCount ?? 0;
+    useAppStore
+      .getState()
+      .logRepeatContact(target.id, 'PORTAL', 'Customer requested status update');
+    const updated = useAppStore.getState().disputes.find((d) => d.id === target.id)!;
+    expect(updated.repeatContactCount).toBe(before + 1);
+    expect(updated.repeatContacts?.slice(-1)[0]?.channel).toBe('PORTAL');
+    expect(updated.timeline.slice(-1)[0]?.reason).toContain('Repeat customer contact');
   });
 });

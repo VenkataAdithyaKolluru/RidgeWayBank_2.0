@@ -465,6 +465,13 @@ export function generateSeedData(seed = 20261129): SeedDataBundle {
       approvedByUserId: isCompleteState ? 'usr_sup_1' : undefined,
       humanTouches: state === 'DEFLECTED_BY_MERCHANT_CLARITY' ? 0 : (idx % 3) + 1,
       agentTouches: state === 'RAISED' ? 0 : 2,
+      repeatContactCount:
+        state === 'DEFLECTED_BY_MERCHANT_CLARITY'
+          ? 0
+          : state === 'AWAITING_CUSTOMER_INFO' || raisedDaysAgo > 45
+          ? 2
+          : idx % 2,
+      repeatContacts: [],
       missedDeadline: false,
       writeOffExposureInr: tx.amountInr,
       rbiCompensationFlag: raisedDaysAgo > 90 && !['CLOSED', 'RESOLVED_CREDITED', 'RESOLVED_DEBITED'].includes(state),

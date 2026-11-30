@@ -472,6 +472,24 @@ export const CustomerPortalPage: React.FC = () => {
                   </div>
                   <StatusBadge state={d.state} />
                 </div>
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <span className="tabular-nums">
+                    Follow-ups logged: {d.repeatContactCount ?? 0}
+                  </span>
+                  {d.state !== 'CLOSED' && d.state !== 'DEFLECTED_BY_MERCHANT_CLARITY' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        useAppStore
+                          .getState()
+                          .logRepeatContact(d.id, 'PORTAL', 'Customer requested status update')
+                      }
+                      className="text-blue-800 hover:text-blue-900 font-semibold"
+                    >
+                      Request Status Update
+                    </button>
+                  )}
+                </div>
                 <DisputeTimeline dispute={d} />
               </div>
             ))

@@ -10,7 +10,7 @@ import {
   Line,
   CartesianGrid,
 } from 'recharts';
-import { TrendingDown, TrendingUp, ShieldCheck, Bot, Sparkles, Loader2 } from 'lucide-react';
+import { TrendingDown, TrendingUp, ShieldCheck, Sparkles, Loader2 } from 'lucide-react';
 import { useAppStore } from '../../state/useAppStore';
 import { evaluateDualClocks } from '../../domain/deadlines';
 import { agentRunner } from '../../services/agentRunner';
@@ -38,6 +38,10 @@ export const BusinessDashboardPage: React.FC = () => {
   const avgHumanTouches = disputes.length
     ? Number((totalTouches / disputes.length).toFixed(2))
     : 1.5;
+  const totalRepeatContacts = disputes.reduce((s, d) => s + (d.repeatContactCount ?? 0), 0);
+  const avgRepeatContacts = disputes.length
+    ? Number((totalRepeatContacts / disputes.length).toFixed(2))
+    : 0;
 
   const latestMetric = monthlyMetrics[monthlyMetrics.length - 1]!;
   const resolvedDurations = disputes
@@ -215,12 +219,12 @@ export const BusinessDashboardPage: React.FC = () => {
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-          <div className="text-[11px] font-medium text-slate-500">Agent Assist Usage</div>
+          <div className="text-[11px] font-medium text-slate-500">Repeat Contacts / Dispute</div>
           <div className="text-xl font-bold text-slate-900 mt-1 tabular-nums">
-            {agentTouchCount}
+            {avgRepeatContacts}
           </div>
-          <div className="text-[11px] text-blue-800 flex items-center gap-1 mt-0.5">
-            <Bot className="w-3 h-3" /> Critic-verified runs
+          <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+            {totalRepeatContacts} logged across {disputes.length} cases ({agentTouchCount} AI runs)
           </div>
         </div>
       </div>

@@ -1391,7 +1391,7 @@
         document.getElementById('protoSide').innerHTML = `
           <h3 class="card-title">Verified Build &amp; Test Proof</h3>
           <ul class="tight">
-            <li><strong>Vitest Suite:</strong> 9 test files, <strong>22 / 22 tests passing</strong> (business-day SLAs, Luhn PCI redaction, service-layer RBAC &amp; general maker-checker, stateMachine, reasonCodes, agentRunner+Critic, aiGateway, rateLimiter).</li>
+            <li><strong>Vitest Suite:</strong> 9 test files, <strong>23 / 23 tests passing</strong> (repeat-contact tracking, business-day SLAs, Luhn PCI redaction, service-layer RBAC &amp; general maker-checker, stateMachine, reasonCodes, agentRunner+Critic, aiGateway, rateLimiter).</li>
             <li><strong>Production Build:</strong> <code>tsc -b &amp;&amp; vite build</code> exits 0 cleanly.</li>
             <li><strong>Live Cloud Run:</strong> Deployed via GitHub Actions to <code>asia-south1</code> at <code>ridgeway-disputes-command-center-lo4v42zqvq-el.a.run.app</code>.</li>
             <li><strong>Simulation Boundary:</strong> LLM inference, CardPlatformVault, local CSV batch export, customer template dispatch, and 60-case synthetic rule-alignment backtest are browser-simulated; state transitions, maker-checker, RBAC, Luhn PCI, and business-day SLA math run live.</li>

@@ -116,6 +116,7 @@ export const DisputesQueuePage: React.FC = () => {
     setSelectedDisputeId,
     updateDispute,
     attachEvidenceToDispute,
+    logRepeatContact,
     transitionDisputeState,
     upsertAgentRun,
     agentRuns,
@@ -329,6 +330,11 @@ export const DisputesQueuePage: React.FC = () => {
         previewText: `Customer email reply attachment (${typeToAttach}) verified by Evidence Agent.`,
         verified: true,
       });
+      logRepeatContact(
+        selected.id,
+        'EMAIL',
+        `Customer reply attached ${typeToAttach} for missing-info request`
+      );
       transitionDisputeState(
         selected.id,
         'EVIDENCE_GATHERING',
@@ -730,9 +736,20 @@ export const DisputesQueuePage: React.FC = () => {
                   <ClipboardList className="w-4 h-4 text-blue-800" />
                   Evidence Checklist
                   <span className="text-xs font-normal text-slate-500 tabular-nums">
-                    ({selected.evidence.length}/{selected.requiredEvidence.length})
+                    ({selected.evidence.length}/{selected.requiredEvidence.length}) • Repeat Contacts:{' '}
+                    {selected.repeatContactCount ?? 0}
                   </span>
                 </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    logRepeatContact(selected.id, 'BRANCH', 'Analyst logged customer follow-up');
+                    showMsg('OK', `Logged repeat customer contact on ${selected.caseRef}.`);
+                  }}
+                  className="px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700"
+                >
+                  + Log Repeat Contact
+                </button>
                 <div className="flex items-center gap-2">
                   {canRunAgentAssists && (
                     <AgentAssistBtn

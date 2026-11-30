@@ -116,6 +116,11 @@ interface AppState {
   deflectByMerchantClarity: (tx: Transaction) => Dispute;
   updateDispute: (updated: Dispute) => void;
   attachEvidenceToDispute: (disputeId: string, item: EvidenceItem) => void;
+  logRepeatContact: (
+    disputeId: string,
+    channel: 'EMAIL' | 'BRANCH' | 'PORTAL',
+    reason: string
+  ) => void;
   transitionDisputeState: (disputeId: string, toState: DisputeState, reason: string, agentRunId?: string) => void;
   exportBatchForNetwork: (network: CardNetwork) => BatchExportRecord;
 
@@ -296,6 +301,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       requiredEvidence: sug.requiredEvidence,
       humanTouches: 1,
       agentTouches: 0,
+      repeatContactCount: 0,
+      repeatContacts: [],
       missedDeadline: false,
       writeOffExposureInr: input.amountInr,
       rbiCompensationFlag: false,
@@ -429,6 +436,43 @@ export const useAppStore = create<AppState>((set, get) => ({
         };
       }),
     }));
+  },
+
+  logRepeatContact: (disputeId, channel, reason) => {
+    const state = get();
+    const nowIso = state.settings.simulatedNowIso;
+    const actor = state.currentUser ?? DEMO_ACCOUNTS[0]!;
+    set({
+      disputes: state.disputes.map((d) => {
+        if (d.id !== disputeId) return d;
+        const nextCount = (d.repeatContactCount ?? 0) + 1;
+        const event = {
+          id: `rc_${Date.now()}`,
+          timestamp: nowIso,
+          channel,
+          reason,
+        };
+        return {
+          ...d,
+          repeatContactCount: nextCount,
+          repeatContacts: [...(d.repeatContacts ?? []), event],
+          timeline: [
+            ...d.timeline,
+            {
+              id: `tl_rc_${Date.now()}`,
+              timestamp: nowIso,
+              fromState: d.state,
+              toState: d.state,
+              actorId: actor.id,
+              actorName: actor.name,
+              actorRole: actor.role,
+              reason: `Repeat customer contact (${channel}): ${reason}`,
+              metadata: { repeatContactCount: nextCount },
+            },
+          ],
+        };
+      }),
+    });
   },
 
   transitionDisputeState: (disputeId, toState, reason, agentRunId) => {

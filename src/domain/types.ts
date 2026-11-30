@@ -94,6 +94,13 @@ export interface AgentRecommendation {
   overrideJustification?: string;
 }
 
+export interface RepeatContactEvent {
+  id: string;
+  timestamp: string;
+  channel: 'EMAIL' | 'BRANCH' | 'PORTAL';
+  reason: string;
+}
+
 export interface Dispute {
   id: string;
   caseRef: string;
@@ -127,6 +134,8 @@ export interface Dispute {
   approvedByUserId?: string;
   humanTouches: number;
   agentTouches: number;
+  repeatContactCount?: number;
+  repeatContacts?: RepeatContactEvent[];
   missedDeadline: boolean;
   writeOffExposureInr: number;
   rbiCompensationFlag: boolean;
