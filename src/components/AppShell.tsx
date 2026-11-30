@@ -108,43 +108,43 @@ export const AppShell: React.FC = () => {
   const showInfraTelemetry = ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'ADMINISTRATOR'].includes(currentUser.role);
 
   return (
-    <div className="min-h-screen bg-[#f5f7fa] text-slate-900 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-slate-100 text-slate-900 flex flex-col lg:flex-row">
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
           aria-hidden="true"
         />
       )}
 
-      {/* Clean White Enterprise Sidebar */}
+      {/* Deep Indigo-Slate Enterprise Sidebar */}
       <aside
         className={`${
           mobileMenuOpen ? 'fixed inset-y-0 left-0 z-50 flex' : 'hidden'
-        } lg:flex lg:w-64 lg:flex-col lg:shrink-0 border-r border-slate-200 bg-white`}
+        } lg:flex lg:w-60 lg:flex-col lg:shrink-0 border-r border-slate-800/80 bg-slate-950 text-slate-100`}
       >
-        <div className="w-64 flex flex-col h-full bg-white">
-          <div className="px-4 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div className="w-60 flex flex-col h-full bg-slate-950">
+          <div className="px-4 py-3.5 border-b border-slate-800/80 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-blue-800 flex items-center justify-center shadow-xs">
+              <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center shadow-sm shadow-indigo-950/50">
                 <Shield className="w-4 h-4 text-white" />
               </div>
               <div>
-                <div className="text-sm font-bold tracking-tight text-slate-900">Ridgeway Bank</div>
-                <div className="text-[11px] font-medium text-slate-500">Card Disputes Ops</div>
+                <div className="text-sm font-bold tracking-tight text-white">Ridgeway Bank</div>
+                <div className="text-[11px] font-medium text-indigo-300/80">Card Disputes Ops</div>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="lg:hidden p-1 text-slate-400 hover:text-slate-700"
+              className="lg:hidden p-1 text-slate-400 hover:text-white"
               aria-label="Close navigation"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto" aria-label="Role Navigation">
+          <nav className="flex-1 p-2.5 space-y-0.5 overflow-y-auto" aria-label="Role Navigation">
             {visibleNav.map((item) => (
               <NavLink
                 key={item.to}
@@ -153,8 +153,8 @@ export const AppShell: React.FC = () => {
                 className={({ isActive }) =>
                   `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${
                     isActive
-                      ? 'bg-blue-50 text-blue-800 border border-blue-200/80'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 border border-transparent'
+                      ? 'bg-indigo-600 text-white shadow-xs'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-900'
                   }`
                 }
               >
@@ -164,9 +164,9 @@ export const AppShell: React.FC = () => {
             ))}
           </nav>
 
-          <div className="p-3 border-t border-slate-200 space-y-2 bg-slate-50/70">
-            <div className="text-xs text-slate-500 px-1">
-              Signed in as <span className="text-slate-900 font-semibold">{currentUser.name}</span>
+          <div className="p-3 border-t border-slate-800/80 space-y-2 bg-slate-900/50">
+            <div className="text-xs text-slate-400 px-1">
+              Signed in as <span className="text-white font-semibold">{currentUser.name}</span>
             </div>
             <button
               type="button"
@@ -296,7 +296,7 @@ export const AppShell: React.FC = () => {
           </div>
         )}
 
-        <main className={`flex-1 ${isCustomer ? 'px-4 py-4' : 'p-6'} overflow-x-hidden`}>
+        <main className={`flex-1 ${isCustomer ? 'px-4 py-3' : 'px-5 py-4'} overflow-x-hidden`}>
           <Outlet />
         </main>
         <StaffHelpChatbot />

@@ -4,7 +4,7 @@
 
 @layer base {
   body {
-    @apply bg-[#f5f7fa] text-slate-900 font-sans antialiased selection:bg-blue-100 selection:text-blue-900;
+    @apply bg-slate-100 text-slate-900 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-950;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
