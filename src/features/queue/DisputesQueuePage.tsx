@@ -184,7 +184,7 @@ export const DisputesQueuePage: React.FC = () => {
     });
   }, [disputes, filter, search, settings.simulatedNowIso, rules, currentUser?.role, reviewQueueIds]);
 
-  const selected = disputes.find((d) => d.id === selectedDisputeId) ?? filtered[0] ?? null;
+  const selected = filtered.find((d) => d.id === selectedDisputeId) ?? filtered[0] ?? null;
 
   if (!currentUser) return null;
 
@@ -435,9 +435,9 @@ export const DisputesQueuePage: React.FC = () => {
               key={key}
               type="button"
               onClick={() => setFilter(key)}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
+              className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
                 filter === key
-                  ? 'bg-blue-800 text-white border-blue-800'
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
@@ -572,10 +572,14 @@ export const DisputesQueuePage: React.FC = () => {
                 key={selected.id}
                 dispute={selected}
                 onSentToReview={(id, reason) => {
+                  const nextItem = filtered.find((d) => d.id !== id);
                   setReviewQueueIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+                  setSelectedDisputeId(nextItem?.id ?? null);
                   showMsg('OK', `Moved ${selected.caseRef} to Review Queue (<90%): ${reason}`);
                 }}
-                onForwardedToSupervisor={() => {
+                onForwardedToSupervisor={(id) => {
+                  const nextItem = filtered.find((d) => d.id !== id);
+                  setSelectedDisputeId(nextItem?.id ?? null);
                   showMsg(
                     'OK',
                     `Confirmed & forwarded ${selected.caseRef} to Operations Supervisor.`

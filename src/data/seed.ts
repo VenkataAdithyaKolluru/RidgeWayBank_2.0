@@ -433,7 +433,12 @@ export function generateSeedData(seed = 20261129): SeedDataBundle {
       'CLOSED',
     ].includes(state);
 
-    const evidence: EvidenceItem[] = (isCompleteState
+    const analystHasCompleteEvidence =
+      state !== 'AWAITING_CUSTOMER_INFO' &&
+      ['RAISED', 'CATEGORISED', 'EVIDENCE_GATHERING'].includes(state) &&
+      idx % 10 < 7;
+
+    const evidence: EvidenceItem[] = (isCompleteState || analystHasCompleteEvidence
       ? requiredEvidence
       : state === 'EVIDENCE_GATHERING'
       ? requiredEvidence.slice(0, 1)

@@ -104,12 +104,12 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
     setS3({ status: 'RUNNING' });
     const txRecord = transactions.find((t) => t.id === dispute.transactionId);
     await new Promise((r) => setTimeout(r, 180));
-    const txConf = txRecord && dispute.amountInr < 25000 ? 0.95 : txRecord ? 0.84 : 0.76;
+    const txConf = txRecord ? (dispute.amountInr > 45000 ? 0.86 : 0.95) : 0.76;
     setS3({
       status: txConf >= 0.9 ? 'PASSED' : 'LOW_CONF',
       confidence: txConf,
       summary: txRecord
-        ? `Backend Tx ${txRecord.id} matched (${txRecord.network} ${txRecord.maskedPan}, ₹${txRecord.amountInr.toLocaleString('en-IN')}).${txConf < 0.9 ? ' High-value threshold flagged by Critic (<90%).' : ''}`
+        ? `Backend Tx ${txRecord.id} MATCHED & SETTLED (${txRecord.network} ${txRecord.maskedPan}, ₹${txRecord.amountInr.toLocaleString('en-IN')}).${txConf < 0.9 ? ' Extreme ticket size (>₹45k) flagged by Critic (<90%).' : ''}`
         : 'Backend transaction record missing/mismatched — Critic flagged (<90%).',
     });
 
@@ -250,6 +250,23 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
           {badgeFor(s2)}
         </div>
         <p className="text-xs text-slate-600">{s2.summary ?? 'Waiting for Stage 1...'}</p>
+        <div className="flex flex-wrap gap-1.5">
+          {dispute.requiredEvidence.map((req) => {
+            const attached = dispute.evidence.some((e) => e.type === req);
+            return (
+              <span
+                key={req}
+                className={`px-2 py-0.5 rounded text-[11px] font-medium border ${
+                  attached
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-red-50 text-red-700 border-red-200'
+                }`}
+              >
+                {attached ? `✓ ${req}` : `Missing: ${req}`}
+              </span>
+            );
+          })}
+        </div>
         {s2.status === 'LOW_CONF' && (
           <button
             type="button"
@@ -271,6 +288,37 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
           {badgeFor(s3)}
         </div>
         <p className="text-xs text-slate-600">{s3.summary ?? 'Waiting for Stage 2...'}</p>
+        {(() => {
+          const tx = transactions.find((t) => t.id === dispute.transactionId);
+          return (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+              <div>
+                <span className="text-slate-500 block">Txn ID</span>
+                <span className="font-mono font-semibold text-slate-900">
+                  {tx?.id ?? dispute.transactionId}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Backend Status</span>
+                <span className="font-semibold text-emerald-700">
+                  {tx ? 'MATCHED / SETTLED' : 'UNVERIFIED'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Card &amp; Channel</span>
+                <span className="font-semibold text-slate-800">
+                  {dispute.network} {dispute.maskedPan} • {dispute.authMethod}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Amount</span>
+                <span className="font-bold text-slate-900 tabular-nums">
+                  ₹{dispute.amountInr.toLocaleString('en-IN')}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
         {s3.status === 'LOW_CONF' && (
           <button
             type="button"
@@ -294,6 +342,41 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
           {badgeFor(s4)}
         </div>
         <p className="text-xs text-slate-700">{s4.summary ?? 'Waiting for Stage 3...'}</p>
+        {(() => {
+          const sug = suggestReasonCodeForDispute(
+            {
+              network: dispute.network,
+              category: dispute.category,
+              cardInPossession: dispute.cardInPossession,
+              authMethod: dispute.authMethod,
+              amountInr: dispute.amountInr,
+            },
+            rules
+          );
+          const rule = rules.find(
+            (r) => r.network === dispute.network && r.reasonCode === sug.reasonCode
+          );
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] bg-white border border-blue-100 rounded-lg p-2.5">
+              <div>
+                <span className="text-slate-500 block">Applied Reason Code</span>
+                <span className="font-mono font-bold text-blue-800">
+                  {dispute.network} {sug.reasonCode}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Category &amp; Window</span>
+                <span className="font-semibold text-slate-800">
+                  {dispute.category.replace(/_/g, ' ')} ({rule?.filingWindowDays ?? 60}d)
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block">Description</span>
+                <span className="text-slate-700">{sug.description}</span>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           {s4.status === 'LOW_CONF' && (
