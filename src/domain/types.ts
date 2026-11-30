@@ -148,6 +148,20 @@ export interface Dispute {
   aiRecommendation?: AgentRecommendation;
   representmentDraft?: string;
   customerLetterSentAt?: string;
+  clarityPacket?: {
+    sentAt: string;
+    agentRunId?: string;
+    brandName: string;
+    registeredName: string;
+    rawDescriptor: string;
+    address: string;
+    mcc: string;
+    terminalId: string;
+    paymentChannel: string;
+    transactionDateIst: string;
+    customerDecision: 'PENDING' | 'APPROVED_RECOGNISED' | 'REJECTED_DISPUTED';
+    decidedAt?: string;
+  };
   fraudHandoffReason?: string;
   fraudTriageResult?: {
     recommendFraudHandoff: boolean;

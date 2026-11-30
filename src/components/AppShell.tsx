@@ -22,6 +22,7 @@ import {
 import { DEMO_ACCOUNTS, useAppStore } from '../state/useAppStore';
 import { cardPlatformRateLimiter } from '../services/rateLimiter';
 import { cardPlatformService } from '../services/cardPlatform';
+import { StaffHelpChatbot } from './StaffHelpChatbot';
 import type { Role } from '../domain/types';
 
 interface NavItem {
@@ -43,6 +44,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/fraud', label: 'Fraud Handoff', icon: <ShieldAlert className="w-4 h-4" />, roles: ['FRAUD_RISK_ANALYST'] },
   { to: '/backtest', label: 'Backtest (60 Cases)', icon: <FlaskConical className="w-4 h-4" />, roles: ['OPS_SUPERVISOR', 'ADMINISTRATOR'] },
   { to: '/dashboard', label: 'Business Dashboard', icon: <LayoutDashboard className="w-4 h-4" />, roles: ['EXECUTIVE'] },
+  { to: '/architecture', label: 'Live Architecture', icon: <Activity className="w-4 h-4" />, roles: ['EXECUTIVE', 'ADMINISTRATOR'] },
   { to: '/admin', label: 'Admin Command', icon: <Sliders className="w-4 h-4" />, roles: ['ADMINISTRATOR'] },
 ];
 
@@ -272,6 +274,18 @@ export const AppShell: React.FC = () => {
                 )}
               </>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                signOut();
+                navigate('/');
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white hover:bg-red-50 text-xs font-semibold text-slate-700 hover:text-red-700 border border-slate-200 hover:border-red-200 transition-colors"
+              title="Log out and return to Sign In"
+            >
+              <LogOut className="w-3.5 h-3.5" /> Log Out
+            </button>
           </div>
         </header>
 
@@ -284,6 +298,7 @@ export const AppShell: React.FC = () => {
         <main className={`flex-1 ${isCustomer ? 'px-4 py-4' : 'p-6'} overflow-x-hidden`}>
           <Outlet />
         </main>
+        <StaffHelpChatbot />
       </div>
     </div>
   );

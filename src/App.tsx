@@ -13,6 +13,7 @@ import { FraudHandoffPage } from './features/fraud/FraudHandoffPage';
 import { BacktestPage } from './features/backtest/BacktestPage';
 import { AdminPanelPage } from './features/admin/AdminPanelPage';
 import { BusinessDashboardPage } from './features/dashboard/BusinessDashboardPage';
+import { ArchitectureLivePage } from './features/dashboard/ArchitectureLivePage';
 import { OperationsHomePage } from './features/home/OperationsHomePage';
 import { EmailQueuePage } from './features/intake/EmailQueuePage';
 import { GovernanceDashboardPage } from './features/compliance/GovernanceDashboardPage';
@@ -134,6 +135,14 @@ export const App: React.FC = () => {
             element={
               <RoleGuard allowedRoles={['EXECUTIVE']}>
                 <BusinessDashboardPage />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="/architecture"
+            element={
+              <RoleGuard allowedRoles={['EXECUTIVE', 'ADMINISTRATOR']}>
+                <ArchitectureLivePage />
               </RoleGuard>
             }
           />

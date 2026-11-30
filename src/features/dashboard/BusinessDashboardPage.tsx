@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   BarChart,
   Bar,
@@ -20,6 +21,7 @@ import type { CardNetwork } from '../../domain/types';
 const NETWORKS: CardNetwork[] = ['VISA', 'MASTERCARD', 'RUPAY', 'AMEX'];
 
 export const BusinessDashboardPage: React.FC = () => {
+  const navigate = useNavigate();
   const {
     disputes,
     deflectionCount,
@@ -27,6 +29,7 @@ export const BusinessDashboardPage: React.FC = () => {
     settings,
     agents,
     agentRuns,
+    traces,
     upsertAgentRun,
   } = useAppStore();
 
@@ -198,6 +201,37 @@ export const BusinessDashboardPage: React.FC = () => {
       </div>
 
       {latestExecRun && <InlineAgentStatus run={latestExecRun} />}
+
+      {/* Executive Agentic System Picture */}
+      <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="text-xs font-bold uppercase tracking-wider text-indigo-900">
+            Agentic Operations Snapshot (Live Store)
+          </div>
+          <div className="flex flex-wrap gap-4 text-xs text-slate-700 tabular-nums">
+            <span>
+              <strong>{agents.filter((a) => a.enabled).length}</strong>/{agents.length} Agents Active
+            </span>
+            <span>
+              <strong>{disputes.filter((d) => d.clarityPacket).length}</strong> Clarity Packets Sent
+            </span>
+            <span>
+              <strong>{agentRuns.filter((r) => r.criticReview?.passed).length}</strong> Critic-Verified Runs
+            </span>
+            <span>
+              <strong>{traces.filter((t) => t.injectionBlocked || t.status === 'BLOCKED').length}</strong>{' '}
+              Guardrail Blocks ({traces.reduce((s, t) => s + t.panRedactedCount, 0)} PANs redacted)
+            </span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/architecture')}
+          className="px-3.5 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-xs font-semibold text-white transition-colors"
+        >
+          View Live Architecture Diagram →
+        </button>
+      </div>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">

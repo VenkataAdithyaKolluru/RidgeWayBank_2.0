@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Bot,
   CheckCircle2,
@@ -105,6 +106,7 @@ const AgentAssistBtn: React.FC<{
 );
 
 export const DisputesQueuePage: React.FC = () => {
+  const navigate = useNavigate();
   const {
     currentUser,
     disputes,
@@ -583,6 +585,84 @@ export const DisputesQueuePage: React.FC = () => {
             </div>
 
             <InlineAgentStatus run={latestRunFor('merchant_clarity_agent')} />
+
+            {/* Sequential Enterprise Banking Pipeline */}
+            {(() => {
+              const stageIdx =
+                selected.state === 'RAISED' || selected.state === 'DEFLECTED_BY_MERCHANT_CLARITY'
+                  ? 0
+                  : selected.state === 'CATEGORISED'
+                  ? 1
+                  : selected.state === 'PROVISIONAL_CREDIT_DECISION'
+                  ? 2
+                  : selected.state === 'EVIDENCE_GATHERING' ||
+                    selected.state === 'AWAITING_CUSTOMER_INFO'
+                  ? 3
+                  : 4;
+              const steps = [
+                '1. Intake & Clarity',
+                '2. Reason Code & Critic',
+                '3. Provisional Credit',
+                '4. Evidence & Proofs',
+                '5. Supervisor / Batch',
+              ];
+              const confPct = Math.round((selected.aiRecommendation?.confidence ?? 0.85) * 100);
+              const isHighConf = confPct >= 90;
+              return (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                    {steps.map((label, idx) => (
+                      <div
+                        key={label}
+                        className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold text-center ${
+                          idx < stageIdx
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                            : idx === stageIdx
+                            ? 'bg-blue-800 border-blue-800 text-white shadow-xs'
+                            : 'bg-slate-50 border-slate-200 text-slate-500'
+                        }`}
+                      >
+                        {label}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div
+                    className={`rounded-lg border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                      isHighConf
+                        ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                        : 'bg-amber-50/70 border-amber-200 text-amber-900'
+                    }`}
+                  >
+                    <div>
+                      <span className="font-bold">
+                        {isHighConf
+                          ? `High Confidence (${confPct}%) — Review & Approve`
+                          : `Low Confidence (${confPct}%) — Manual Check Required`}
+                      </span>
+                      <span className="ml-2 text-[11px] opacity-90">
+                        {currentUser.role === 'OPS_SUPERVISOR'
+                          ? pcTier?.requiresSupervisor
+                            ? 'Supervisor Maker-Checker Gate Active'
+                            : 'Supervisor Fast-Approve & Batch Eligible'
+                          : pcTier?.requiresSupervisor
+                          ? 'Forward to Ops Supervisor for final approval'
+                          : 'Analyst can confirm low-value PC & stage'}
+                      </span>
+                    </div>
+                    {currentUser.role === 'OPS_SUPERVISOR' && (
+                      <button
+                        type="button"
+                        onClick={() => navigate('/batch')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-[11px] font-semibold text-slate-800"
+                      >
+                        Open Batch Exporter <ArrowRight className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Dual Clocks */}
             <DualClockCard dispute={selected} nowIso={settings.simulatedNowIso} rules={rules} />

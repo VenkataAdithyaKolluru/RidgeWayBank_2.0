@@ -114,6 +114,14 @@ interface AppState {
   }) => Dispute;
 
   deflectByMerchantClarity: (tx: Transaction) => Dispute;
+  attachClarityPacket: (
+    disputeId: string,
+    packet: NonNullable<Dispute['clarityPacket']>
+  ) => void;
+  respondToClarityPacket: (
+    disputeId: string,
+    decision: 'APPROVED_RECOGNISED' | 'REJECTED_DISPUTED'
+  ) => void;
   updateDispute: (updated: Dispute) => void;
   attachEvidenceToDispute: (disputeId: string, item: EvidenceItem) => void;
   logRepeatContact: (
@@ -408,6 +416,69 @@ export const useAppStore = create<AppState>((set, get) => ({
       deflectionCount: state.deflectionCount + 1,
     });
     return deflected;
+  },
+
+  attachClarityPacket: (disputeId, packet) => {
+    set((state) => ({
+      disputes: state.disputes.map((d) =>
+        d.id === disputeId
+          ? {
+              ...d,
+              clarityPacket: packet,
+              agentTouches: d.agentTouches + 1,
+              timeline: [
+                ...d.timeline,
+                {
+                  id: `tl_clr_${Date.now()}`,
+                  timestamp: packet.sentAt,
+                  fromState: d.state,
+                  toState: d.state,
+                  actorId: 'merchant_clarity_agent',
+                  actorName: 'Merchant Clarity Agent',
+                  actorRole: 'BRANCH_STAFF',
+                  agentRunId: packet.agentRunId,
+                  reason: `Sent Merchant Clarity Verification Packet (${packet.brandName}) to customer`,
+                },
+              ],
+            }
+          : d
+      ),
+    }));
+  },
+
+  respondToClarityPacket: (disputeId, decision) => {
+    const state = get();
+    const target = state.disputes.find((d) => d.id === disputeId);
+    if (!target || !target.clarityPacket) return;
+    const nowIso = state.settings.simulatedNowIso;
+    const nextState: DisputeState =
+      decision === 'APPROVED_RECOGNISED' ? 'DEFLECTED_BY_MERCHANT_CLARITY' : 'CATEGORISED';
+    const transitioned = transitionDispute({
+      dispute: {
+        ...target,
+        clarityPacket: {
+          ...target.clarityPacket,
+          customerDecision: decision,
+          decidedAt: nowIso,
+        },
+      },
+      toState: nextState,
+      actorId: target.customerId,
+      actorName: target.customerName,
+      actorRole: 'CUSTOMER',
+      reason:
+        decision === 'APPROVED_RECOGNISED'
+          ? 'Customer approved Merchant Clarity Agent packet and recognised payment'
+          : 'Customer rejected Merchant Clarity Agent packet and confirmed dispute',
+      timestamp: nowIso,
+    });
+    set({
+      disputes: state.disputes.map((d) => (d.id === disputeId ? transitioned : d)),
+      deflectionCount:
+        decision === 'APPROVED_RECOGNISED'
+          ? state.deflectionCount + 1
+          : state.deflectionCount,
+    });
   },
 
   updateDispute: (updated) => {

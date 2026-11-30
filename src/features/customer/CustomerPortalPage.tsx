@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../../state/useAppStore';
 import { IntakeSchema } from '../../services/disputeService';
+import { agentRunner } from '../../services/agentRunner';
 import { StatusBadge } from '../../components/StatusBadge';
 import { DisputeTimeline } from '../../components/DisputeTimeline';
 import type {
@@ -32,7 +33,12 @@ export const CustomerPortalPage: React.FC = () => {
     disputes,
     merchants,
     deflectByMerchantClarity,
+    attachClarityPacket,
+    respondToClarityPacket,
     raiseDispute,
+    agents,
+    rules,
+    upsertAgentRun,
     settings,
   } = useAppStore();
 
@@ -57,9 +63,69 @@ export const CustomerPortalPage: React.FC = () => {
   const [uploadedEvidence, setUploadedEvidence] = useState<EvidenceItem[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const handleOpenClarity = (tx: Transaction) => {
-    setClarityTx(tx);
+  const [raisingForTx, setRaisingForTx] = useState<string | null>(null);
+
+  const handleOpenClarity = async (tx: Transaction) => {
+    setRaisingForTx(tx.id);
     setBannerMsg(null);
+    try {
+      const created = raiseDispute({
+        customerId,
+        transactionId: tx.id,
+        merchantId: tx.merchantId,
+        amountInr: tx.amountInr,
+        transactionDate: tx.transactionDate,
+        category: 'UNRECOGNISED',
+        cardInPossession: 'YES',
+        contactedMerchant: false,
+        unrecognisedReason: `Customer flagged unrecognised charge (${tx.rawDescriptor})`,
+        intakeChannel: 'CUSTOMER_APP',
+      });
+
+      const clarityAgent = agents.find((a) => a.id === 'merchant_clarity_agent');
+      let runId: string | undefined;
+      if (clarityAgent) {
+        const run = await agentRunner.runAgent({
+          agent: clarityAgent,
+          dispute: created,
+          rules,
+          settings,
+          callbacks: { onUpdate: upsertAgentRun },
+        });
+        runId = run.id;
+      }
+
+      const txTimeIst = `${new Date(tx.transactionDate).toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        timeZone: 'Asia/Kolkata',
+      })} IST`;
+
+      attachClarityPacket(created.id, {
+        sentAt: settings.simulatedNowIso,
+        agentRunId: runId,
+        brandName: tx.merchantBrandName ?? tx.merchantName,
+        registeredName: tx.merchantRegisteredName ?? `${tx.merchantName} Commerce Pvt. Ltd.`,
+        rawDescriptor: tx.rawDescriptor,
+        address: tx.merchantAddress ?? `${tx.merchantCity}, India`,
+        mcc: tx.mcc ?? '5999',
+        terminalId: tx.terminalId ?? 'TID-ONLINE',
+        paymentChannel: tx.paymentChannel ?? tx.authMethod.replace(/_/g, ' '),
+        transactionDateIst: txTimeIst,
+        customerDecision: 'PENDING',
+      });
+
+      setActiveTab('DISPUTES');
+      setBannerMsg(
+        `Dispute ${created.caseRef} raised. Merchant Clarity Agent automatically sent full merchant verification details below for your approval or rejection.`
+      );
+    } finally {
+      setRaisingForTx(null);
+    }
   };
 
   const handleRecogniseNow = () => {
@@ -527,10 +593,11 @@ export const CustomerPortalPage: React.FC = () => {
                 </span>
                 <button
                   type="button"
+                  disabled={raisingForTx === tx.id}
                   onClick={() => handleOpenClarity(tx)}
-                  className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-xs font-semibold text-blue-800 transition-colors"
+                  className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 disabled:opacity-50 text-xs font-semibold text-blue-800 transition-colors"
                 >
-                  I don&apos;t recognise this
+                  {raisingForTx === tx.id ? 'Raising & Checking...' : "I don't recognise this"}
                 </button>
               </div>
             </div>
@@ -559,6 +626,85 @@ export const CustomerPortalPage: React.FC = () => {
                   </div>
                   <StatusBadge state={d.state} />
                 </div>
+
+                {d.clarityPacket && (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-800">
+                        <Sparkles className="w-3.5 h-3.5" /> Merchant Clarity Agent Verification
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          d.clarityPacket.customerDecision === 'PENDING'
+                            ? 'bg-amber-100 text-amber-800'
+                            : d.clarityPacket.customerDecision === 'APPROVED_RECOGNISED'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-red-100 text-red-800'
+                        }`}
+                      >
+                        {d.clarityPacket.customerDecision.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      <div className="bg-white rounded-lg border border-slate-200/80 p-2.5">
+                        <div className="text-[10px] font-semibold uppercase text-slate-500">
+                          Brand &amp; Registered Name
+                        </div>
+                        <div className="font-bold text-slate-900 mt-0.5">
+                          {d.clarityPacket.brandName}
+                        </div>
+                        <div className="text-slate-600">{d.clarityPacket.registeredName}</div>
+                        <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                          Descriptor: {d.clarityPacket.rawDescriptor}
+                        </div>
+                      </div>
+                      <div className="bg-white rounded-lg border border-slate-200/80 p-2.5">
+                        <div className="text-[10px] font-semibold uppercase text-slate-500">
+                          Time, Address &amp; Channel
+                        </div>
+                        <div className="font-semibold text-slate-900 mt-0.5">
+                          {d.clarityPacket.transactionDateIst}
+                        </div>
+                        <div className="text-slate-600">{d.clarityPacket.address}</div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {d.clarityPacket.paymentChannel} • MCC {d.clarityPacket.mcc} •{' '}
+                          {d.clarityPacket.terminalId}
+                        </div>
+                      </div>
+                    </div>
+
+                    {d.clarityPacket.customerDecision === 'PENDING' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            respondToClarityPacket(d.id, 'APPROVED_RECOGNISED');
+                            setBannerMsg(
+                              `Payment at ${d.clarityPacket!.brandName} approved as recognised. ${d.caseRef} closed.`
+                            );
+                          }}
+                          className="py-2 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white"
+                        >
+                          I Recognise &amp; Approve Payment
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            respondToClarityPacket(d.id, 'REJECTED_DISPUTED');
+                            setBannerMsg(
+                              `Dispute ${d.caseRef} confirmed and routed to Branch/Dispute Analyst.`
+                            );
+                          }}
+                          className="py-2 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-semibold text-white"
+                        >
+                          I Reject — Confirm Dispute
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between text-[11px] text-slate-500">
                   <span className="tabular-nums">
                     Follow-ups logged: {d.repeatContactCount ?? 0}

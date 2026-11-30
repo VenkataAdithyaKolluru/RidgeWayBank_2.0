@@ -8,6 +8,9 @@ import {
   Paperclip,
   Inbox,
   FilePlus2,
+  Sparkles,
+  Zap,
+  AlertTriangle,
 } from 'lucide-react';
 import { useAppStore } from '../../state/useAppStore';
 import { agentRunner } from '../../services/agentRunner';
@@ -21,6 +24,7 @@ export const EmailQueuePage: React.FC = () => {
   const {
     currentUser,
     emailQueue,
+    disputes,
     updateEmailQueueItem,
     customers,
     merchants,
@@ -30,13 +34,32 @@ export const EmailQueuePage: React.FC = () => {
     templates,
     agentRuns,
     raiseDispute,
+    attachClarityPacket,
     transitionDisputeState,
     upsertAgentRun,
   } = useAppStore();
 
+  const [hubTab, setHubTab] = useState<'EMAIL' | 'CLARITY'>('EMAIL');
   const [filter, setFilter] = useState<'ALL' | 'UNPROCESSED' | 'PROCESSED' | 'BLOCKED'>('ALL');
   const [selectedId, setSelectedId] = useState<string>(emailQueue[0]?.id ?? '');
   const [processing, setProcessing] = useState(false);
+  const [batchTriaging, setBatchTriaging] = useState(false);
+  const [autoStaged, setAutoStaged] = useState<
+    Record<
+      string,
+      {
+        confidence: number;
+        criticPassed: boolean;
+        customerId: string;
+        merchantId: string;
+        amountInr: number;
+        category: DisputeCategory;
+        cardInPossession: CardPossession;
+        reason: string;
+        bucket: 'HIGH_CONF' | 'NEEDS_REVIEW';
+      }
+    >
+  >({});
 
   // Editable complaint form autofilled by Intake Agent
   const [formOpen, setFormOpen] = useState(false);
@@ -56,6 +79,156 @@ export const EmailQueuePage: React.FC = () => {
 
   const filtered = emailQueue.filter((e) => (filter === 'ALL' ? true : e.status === filter));
   const selected = emailQueue.find((e) => e.id === selectedId) ?? filtered[0] ?? null;
+
+  const highConfIds = Object.entries(autoStaged)
+    .filter(([, v]) => v.bucket === 'HIGH_CONF')
+    .map(([id]) => id);
+  const reviewIds = Object.entries(autoStaged)
+    .filter(([, v]) => v.bucket === 'NEEDS_REVIEW')
+    .map(([id]) => id);
+
+  const clarityDisputes = disputes.filter(
+    (d) => d.clarityPacket || d.category === 'UNRECOGNISED'
+  );
+
+  const handleAutoTriageAll = async () => {
+    if (batchTriaging) return;
+    setBatchTriaging(true);
+    setStatusBanner(null);
+    try {
+      const intakeAgent = agents.find((a) => a.id === 'intake_agent')!;
+      const nextStaged = { ...autoStaged };
+      let blockedCount = 0;
+      let highCount = 0;
+      let reviewCount = 0;
+
+      for (const item of emailQueue.filter((e) => e.status === 'UNPROCESSED')) {
+        const run = await agentRunner.runAgent({
+          agent: intakeAgent,
+          rawText: `Subject: ${item.subject}\nBody: ${item.body}`,
+          rules,
+          settings,
+          callbacks: { onUpdate: upsertAgentRun },
+        });
+        if (run.status === 'FAILED') {
+          updateEmailQueueItem(item.id, {
+            status: 'BLOCKED',
+            blockReason: run.reasoningSummary,
+          });
+          blockedCount += 1;
+          continue;
+        }
+        const matchedCust =
+          customers.find((c) => c.email.toLowerCase() === item.senderEmail.toLowerCase()) ??
+          customers[0]!;
+        const matchedMerch =
+          merchants.find((m) =>
+            item.body.toLowerCase().includes(m.tradingName.toLowerCase())
+          ) ?? merchants[0]!;
+        const conf = run.criticReview?.passed === false ? 0.74 : (run.confidence ?? 0.91);
+        const bucket = conf >= 0.9 ? 'HIGH_CONF' : 'NEEDS_REVIEW';
+        if (bucket === 'HIGH_CONF') highCount += 1;
+        else reviewCount += 1;
+
+        nextStaged[item.id] = {
+          confidence: conf,
+          criticPassed: run.criticReview?.passed ?? true,
+          customerId: matchedCust.id,
+          merchantId: matchedMerch.id,
+          amountInr: Number(run.outputs?.extractedAmountInr ?? 4500),
+          category: (run.outputs?.suggestedCategory as DisputeCategory) ?? 'UNRECOGNISED',
+          cardInPossession:
+            item.body.toLowerCase().includes('not in possession') ||
+            item.body.toLowerCase().includes('misplaced')
+              ? 'NO'
+              : 'YES',
+          reason: String(run.outputs?.suggestedReason ?? item.subject),
+          bucket,
+        };
+      }
+      setAutoStaged(nextStaged);
+      setStatusBanner({
+        type: 'OK',
+        text: `Auto-triage complete: ${highCount} High-Confidence (>=90% ready for Final Approve), ${reviewCount} Needs Human Review (<90%), ${blockedCount} Blocked by Guardrail.`,
+      });
+    } finally {
+      setBatchTriaging(false);
+    }
+  };
+
+  const handleFinalApproveHighConfidence = () => {
+    let createdCount = 0;
+    let missingSentCount = 0;
+    const nextStaged = { ...autoStaged };
+
+    for (const itemId of highConfIds) {
+      const staged = autoStaged[itemId];
+      const item = emailQueue.find((e) => e.id === itemId);
+      if (!staged || !item || item.status !== 'UNPROCESSED') continue;
+
+      const created = raiseDispute({
+        customerId: staged.customerId,
+        merchantId: staged.merchantId,
+        amountInr: staged.amountInr,
+        transactionDate: new Date(transactionDate).toISOString(),
+        category: staged.category,
+        cardInPossession: staged.cardInPossession,
+        contactedMerchant: false,
+        unrecognisedReason: staged.reason,
+        intakeChannel: 'EMAIL',
+        emailSubject: item.subject,
+        emailBody: item.body,
+        evidence: item.attachments.map((att, i) => ({
+          id: `ev_auto_${Date.now()}_${i}`,
+          type: att.includes('block') ? 'CARD_BLOCK_CONFIRMATION' : 'RECEIPT',
+          name: att,
+          uploadedAt: settings.simulatedNowIso,
+          uploadedBy: currentUser?.name ?? 'Branch Staff',
+          previewText: `Attachment from customer email: ${att}`,
+          verified: true,
+        })),
+      });
+      transitionDisputeState(
+        created.id,
+        'CATEGORISED',
+        `Auto-approved by Branch Staff (${Math.round(staged.confidence * 100)}% Critic-verified)`
+      );
+      const missing = getMissingEvidence(created);
+      if (missing.length > 0) {
+        const tpl = templates.find((t) => t.category === 'MISSING_INFO');
+        const cust = customers.find((c) => c.id === staged.customerId);
+        const merch = merchants.find((m) => m.id === staged.merchantId);
+        if (tpl && cust && merch) {
+          renderLockedTemplate(tpl, {
+            dispute_id: created.id,
+            customer_name: cust.name,
+            disputed_amount_inr: String(staged.amountInr),
+            merchant_name: merch.tradingName,
+            network: cust.network,
+            missing_items: missing.join(', '),
+          });
+        }
+        transitionDisputeState(
+          created.id,
+          'AWAITING_CUSTOMER_INFO',
+          `Auto-sent locked Missing-Info Checklist (${missing.join(', ')})`
+        );
+        missingSentCount += 1;
+      }
+      updateEmailQueueItem(item.id, {
+        status: 'PROCESSED',
+        linkedDisputeId: created.id,
+        linkedCaseRef: created.caseRef,
+      });
+      delete nextStaged[itemId];
+      createdCount += 1;
+    }
+    setAutoStaged(nextStaged);
+    setStatusBanner({
+      type: 'OK',
+      text: `Final Approved ${createdCount} high-confidence disputes (${missingSentCount} automatically sent locked Missing-Info proofs request).`,
+    });
+  };
 
   const handleProcessEmail = async () => {
     if (!selected || processing) return;
@@ -209,16 +382,158 @@ export const EmailQueuePage: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
             <Inbox className="w-5 h-5 text-blue-800" />
-            Branch Email Queue ({filtered.length})
+            Branch Email &amp; Customer Clarity Hub
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Review incoming customer complaint emails, run Guardrail + Intake Agent + Critic checks,
-            and raise structured disputes directly.
+            Automated Guardrail + Intake + Critic routing (&ge;90% Final Approve vs &lt;90% Review)
+            and Customer Clarity Agent verification dashboard.
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setHubTab('EMAIL')}
+              className={`px-3 py-1.5 rounded-md font-semibold ${
+                hubTab === 'EMAIL' ? 'bg-white text-blue-800 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Email Intake ({emailQueue.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setHubTab('CLARITY')}
+              className={`px-3 py-1.5 rounded-md font-semibold ${
+                hubTab === 'CLARITY' ? 'bg-white text-blue-800 shadow-xs' : 'text-slate-600'
+              }`}
+            >
+              Customer Clarity Agent ({clarityDisputes.length})
+            </button>
+          </div>
+          {hubTab === 'EMAIL' && (
+            <button
+              type="button"
+              disabled={batchTriaging}
+              onClick={handleAutoTriageAll}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-xs font-semibold text-white"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              {batchTriaging ? 'Auto-Triaging...' : 'Auto-Triage Unprocessed'}
+            </button>
+          )}
         </div>
       </div>
 
-      <UnstructuredEmailPanel />
+      {/* High-Confidence Final Approve vs Needs Review Strip */}
+      {hubTab === 'EMAIL' && (highConfIds.length > 0 || reviewIds.length > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold text-emerald-900">
+                High-Confidence Ready (&ge;90% Critic Verified): {highConfIds.length}
+              </div>
+              <div className="text-[11px] text-emerald-800 mt-0.5">
+                Auto-checks evidence &amp; sends locked Missing-Info checklist if incomplete.
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={highConfIds.length === 0}
+              onClick={handleFinalApproveHighConfidence}
+              className="shrink-0 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-40 text-xs font-semibold text-white"
+            >
+              Final Approve ({highConfIds.length})
+            </button>
+          </div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                Needs Human Review (&lt;90% Confidence): {reviewIds.length}
+              </div>
+              <div className="text-[11px] text-amber-800 mt-0.5">
+                Select each item below to verify extracted amount, merchant, or category.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {hubTab === 'CLARITY' ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-blue-800" />
+                Customer Clarity Agent Verification Dashboard
+              </h2>
+              <p className="text-xs text-slate-500">
+                Tracks automatic merchant verification packets sent to customers when unrecognised
+                disputes arrive, plus customer approval/rejection decisions.
+              </p>
+            </div>
+          </div>
+          <div className="divide-y divide-slate-100 max-h-[65vh] overflow-y-auto">
+            {clarityDisputes.slice(0, 25).map((d) => (
+              <div key={d.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-semibold text-blue-800">{d.caseRef}</span>
+                    <span className="font-semibold text-slate-900">{d.customerName}</span>
+                    <span className="text-slate-500 tabular-nums">
+                      ₹{d.amountInr.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {d.merchantName} ({d.rawDescriptor}) • {d.merchantCity} • {d.authMethod}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {d.clarityPacket ? (
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                        d.clarityPacket.customerDecision === 'APPROVED_RECOGNISED'
+                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                          : d.clarityPacket.customerDecision === 'REJECTED_DISPUTED'
+                          ? 'bg-red-50 text-red-700 border border-red-200'
+                          : 'bg-amber-50 text-amber-800 border border-amber-200'
+                      }`}
+                    >
+                      Packet: {d.clarityPacket.customerDecision.replace(/_/g, ' ')}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        attachClarityPacket(d.id, {
+                          sentAt: settings.simulatedNowIso,
+                          brandName: d.merchantName,
+                          registeredName: `${d.merchantName} Commerce Pvt. Ltd.`,
+                          rawDescriptor: d.rawDescriptor,
+                          address: `${d.merchantCity}, India`,
+                          mcc: '5999',
+                          terminalId: 'TID-PORTAL',
+                          paymentChannel: d.authMethod.replace(/_/g, ' '),
+                          transactionDateIst: new Date(d.transactionDate).toLocaleString('en-IN', {
+                            timeZone: 'Asia/Kolkata',
+                          }),
+                          customerDecision: 'PENDING',
+                        });
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-semibold"
+                    >
+                      Auto-Send Clarity Packet
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <>
+          <UnstructuredEmailPanel />
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         {/* Left Email List */}
@@ -450,6 +765,8 @@ export const EmailQueuePage: React.FC = () => {
           )}
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };

@@ -334,6 +334,41 @@ export const OperationsHomePage: React.FC = () => {
         </div>
       </div>
 
+      {/* Recommended Next Case (Urgency Picker) */}
+      {summary.urgentNetwork.length > 0 && (() => {
+        const top = summary.urgentNetwork[0]!;
+        return (
+          <div className="rounded-xl border border-red-200 bg-gradient-to-r from-red-50/80 via-white to-amber-50/60 p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="space-y-1">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-red-700 flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Recommended Next Case (Highest RBI &amp; 17:00 IST Urgency)
+              </div>
+              <div className="text-sm font-bold text-slate-900">
+                {top.dispute.caseRef} — {top.dispute.merchantName} (₹
+                {top.dispute.amountInr.toLocaleString('en-IN')})
+              </div>
+              <div className="text-xs text-slate-600">
+                {top.dispute.network} •{' '}
+                {top.clocks.networkAlert === 'MISSED'
+                  ? `Missed 17:00 IST cut-off (${Math.abs(top.clocks.hoursToCutoff)}h ago)`
+                  : `${top.clocks.hoursToCutoff}h remaining to 17:00 IST`}{' '}
+                • Day {Math.round(top.clocks.daysSinceRaised)} RBI Clock
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openCaseInQueue(top.dispute.id)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-semibold text-white transition-colors"
+              >
+                Action Now <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Urgent Deadlines + RBI Watchlist */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Urgent Network Cut-Offs */}
