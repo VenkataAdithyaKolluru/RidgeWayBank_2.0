@@ -21,6 +21,7 @@ import { DualClockCard } from '../../components/DualClockCard';
 import { DisputeTimeline } from '../../components/DisputeTimeline';
 import { AgentRecommendationCard } from '../../components/AgentRecommendationCard';
 import { InlineAgentStatus } from '../../components/InlineAgentStatus';
+import { AnalystSequentialPipeline } from './AnalystSequentialPipeline';
 import { evaluateDualClocks, isOnRbiBreachWatchlist } from '../../domain/deadlines';
 import { evaluateProvisionalCreditTier, hasPermission } from '../../domain/permissions';
 import { getMissingEvidence, isEvidenceComplete } from '../../domain/stateMachine';
@@ -34,7 +35,8 @@ type QueueFilter =
   | 'RBI_WATCHLIST'
   | 'DEADLINE_ALERTS'
   | 'AWAITING_INFO'
-  | 'READY_TO_FILE';
+  | 'READY_TO_FILE'
+  | 'REVIEW_QUEUE';
 
 const Spinner: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
   <Loader2 className={`${className} animate-spin-fast`} />
@@ -126,6 +128,7 @@ export const DisputesQueuePage: React.FC = () => {
 
   const [filter, setFilter] = useState<QueueFilter>('ALL');
   const [search, setSearch] = useState('');
+  const [reviewQueueIds, setReviewQueueIds] = useState<string[]>([]);
   const [actionMsg, setActionMsg] = useState<{ type: 'OK' | 'ERR'; text: string } | null>(null);
   const [loadingAgent, setLoadingAgent] = useState<string | null>(null);
   const [loadingPC, setLoadingPC] = useState(false);
@@ -135,7 +138,16 @@ export const DisputesQueuePage: React.FC = () => {
   const [clarityText, setClarityText] = useState('');
 
   const filtered = useMemo(() => {
+    const isAnalyst = currentUser?.role === 'DISPUTE_ANALYST';
+    const analystStates = ['RAISED', 'CATEGORISED', 'EVIDENCE_GATHERING', 'AWAITING_CUSTOMER_INFO'];
+    const seenRefs = new Set<string>();
+
     return disputes.filter((d) => {
+      if (seenRefs.has(d.caseRef)) return false;
+      seenRefs.add(d.caseRef);
+
+      if (isAnalyst && !analystStates.includes(d.state)) return false;
+
       if (search.trim()) {
         const q = search.toLowerCase();
         const match =
@@ -147,6 +159,8 @@ export const DisputesQueuePage: React.FC = () => {
       }
       const clocks = evaluateDualClocks(d, settings.simulatedNowIso, rules);
       switch (filter) {
+        case 'REVIEW_QUEUE':
+          return reviewQueueIds.includes(d.id);
         case 'NEEDS_PC':
           return (
             d.provisionalCredit.status === 'NONE' &&
@@ -165,10 +179,10 @@ export const DisputesQueuePage: React.FC = () => {
         case 'READY_TO_FILE':
           return d.state === 'READY_TO_FILE' || d.state === 'QUEUED_FOR_DAILY_BATCH';
         default:
-          return true;
+          return isAnalyst ? !reviewQueueIds.includes(d.id) : true;
       }
     });
-  }, [disputes, filter, search, settings.simulatedNowIso, rules]);
+  }, [disputes, filter, search, settings.simulatedNowIso, rules, currentUser?.role, reviewQueueIds]);
 
   const selected = disputes.find((d) => d.id === selectedDisputeId) ?? filtered[0] ?? null;
 
@@ -399,15 +413,23 @@ export const DisputesQueuePage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              ['ALL', 'All'],
-              ['NEEDS_PC', 'Needs PC'],
-              ['RBI_WATCHLIST', 'RBI Watchlist'],
-              ['DEADLINE_ALERTS', 'Amber / Red'],
-              ['AWAITING_INFO', 'Awaiting Info'],
-              ['READY_TO_FILE', 'Ready / Queued'],
-            ] as [QueueFilter, string][]
+          {(currentUser.role === 'DISPUTE_ANALYST'
+            ? ([
+                ['ALL', 'Analyst Queue'],
+                ['REVIEW_QUEUE', `Review Queue (${reviewQueueIds.length})`],
+                ['AWAITING_INFO', 'Awaiting Info'],
+                ['DEADLINE_ALERTS', 'Amber / Red'],
+                ['RBI_WATCHLIST', 'RBI Watchlist'],
+              ] as [QueueFilter, string][])
+            : ([
+                ['ALL', 'All'],
+                ['NEEDS_PC', 'Needs PC'],
+                ['RBI_WATCHLIST', 'RBI Watchlist'],
+                ['DEADLINE_ALERTS', 'Amber / Red'],
+                ['AWAITING_INFO', 'Awaiting Info'],
+                ['READY_TO_FILE', 'Ready / Queued'],
+                ['REVIEW_QUEUE', `Review Queue (${reviewQueueIds.length})`],
+              ] as [QueueFilter, string][])
           ).map(([key, label]) => (
             <button
               key={key}
@@ -545,6 +567,23 @@ export const DisputesQueuePage: React.FC = () => {
 
             <InlineAgentStatus run={latestRunFor('merchant_clarity_agent')} />
 
+            {currentUser.role === 'DISPUTE_ANALYST' ? (
+              <AnalystSequentialPipeline
+                key={selected.id}
+                dispute={selected}
+                onSentToReview={(id, reason) => {
+                  setReviewQueueIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+                  showMsg('OK', `Moved ${selected.caseRef} to Review Queue (<90%): ${reason}`);
+                }}
+                onForwardedToSupervisor={() => {
+                  showMsg(
+                    'OK',
+                    `Confirmed & forwarded ${selected.caseRef} to Operations Supervisor.`
+                  );
+                }}
+              />
+            ) : (
+              <>
             {/* Sequential Enterprise Banking Pipeline */}
             {(() => {
               const stageIdx =
@@ -1145,6 +1184,8 @@ export const DisputesQueuePage: React.FC = () => {
               </h3>
               <DisputeTimeline dispute={selected} />
             </div>
+              </>
+            )}
           </div>
         )}
       </div>
