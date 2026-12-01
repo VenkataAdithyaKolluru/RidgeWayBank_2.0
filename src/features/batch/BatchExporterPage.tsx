@@ -263,6 +263,7 @@ export const BatchExporterPage: React.FC = () => {
                     <th className="py-2 px-2 text-left">Case</th>
                     <th className="py-2 px-2 text-left">Merchant</th>
                     <th className="py-2 px-2 text-left">Code</th>
+                    <th className="py-2 px-2 text-left">Temp Credit</th>
                     <th className="py-2 px-2 text-right">Amount</th>
                     <th className="py-2 px-2 text-right">17:00 IST Clock</th>
                   </tr>
@@ -279,6 +280,21 @@ export const BatchExporterPage: React.FC = () => {
                           {d.merchantName}
                         </td>
                         <td className="py-2 px-2 font-mono text-slate-600">{d.reasonCode}</td>
+                        <td className="py-2 px-2">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              d.provisionalCredit.status === 'APPLIED'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : d.provisionalCredit.status === 'REVERSED'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-slate-100 text-slate-500 border-slate-200'
+                            }`}
+                          >
+                            {d.provisionalCredit.status === 'APPLIED'
+                              ? `APPLIED (₹${d.provisionalCredit.amountInr.toLocaleString('en-IN')})`
+                              : d.provisionalCredit.status}
+                          </span>
+                        </td>
                         <td className="py-2 px-2 text-right font-semibold tabular-nums">
                           ₹{d.amountInr.toLocaleString('en-IN')}
                         </td>

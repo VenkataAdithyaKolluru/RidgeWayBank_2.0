@@ -17,6 +17,7 @@ import type { Dispute, DisputeState } from '../../domain/types';
 type ClosureBucket = 'POST_FILING' | 'FINAL_DECISION' | 'LETTER_SENT' | 'CLOSED';
 
 const POST_FILING_STATES: DisputeState[] = [
+  'QUEUED_FOR_DAILY_BATCH',
   'FILED_WITH_NETWORK',
   'REPRESENTMENT',
   'PRE_ARBITRATION',
@@ -92,7 +93,9 @@ export const GovernanceClosurePanel: React.FC<Props> = ({ onStatusMsg }) => {
 
     // 1. Auto-triage post-filing cases (FILED_WITH_NETWORK, REPRESENTMENT, PRE_ARBITRATION)
     const nowMs = new Date(settings.simulatedNowIso).getTime();
-    const postFilingCases = disputes.filter((d) => POST_FILING_STATES.includes(d.state));
+    const postFilingCases = disputes.filter((d) =>
+      ['FILED_WITH_NETWORK', 'REPRESENTMENT', 'PRE_ARBITRATION'].includes(d.state)
+    );
     for (const d of postFilingCases) {
       const rule = rules.find((r) => r.network === d.network && r.reasonCode === d.reasonCode);
       const repDays = rule?.representmentWindowDays ?? 30;
@@ -349,8 +352,21 @@ export const GovernanceClosurePanel: React.FC<Props> = ({ onStatusMsg }) => {
                 <div className="text-xs font-bold text-[#1E1B3A] tabular-nums">
                   {d.merchantName} — ₹{d.amountInr.toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11px] text-[#7A7596]">
-                  {d.customerName} • {d.network} • Code {d.reasonCode}
+                <div className="flex items-center justify-between gap-2 text-[11px] text-[#7A7596]">
+                  <span>
+                    {d.customerName} • {d.network} • Code {d.reasonCode}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                      d.provisionalCredit.status === 'APPLIED'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : d.provisionalCredit.status === 'REVERSED'
+                        ? 'bg-amber-50 text-amber-800 border-amber-200'
+                        : 'bg-slate-100 text-slate-500 border-slate-200'
+                    }`}
+                  >
+                    PC: {d.provisionalCredit.status}
+                  </span>
                 </div>
               </button>
             ))}
@@ -364,9 +380,24 @@ export const GovernanceClosurePanel: React.FC<Props> = ({ onStatusMsg }) => {
                   <div className="text-sm font-bold text-[#1E1B3A]">
                     {selected.caseRef} — {selected.merchantName}
                   </div>
-                  <div className="text-xs text-[#7A7596]">
-                    {selected.customerName} • ₹{selected.amountInr.toLocaleString('en-IN')} • PC:{' '}
-                    {selected.provisionalCredit.status}
+                  <div className="text-xs text-[#7A7596] mt-0.5 flex flex-wrap items-center gap-2">
+                    <span>
+                      {selected.customerName} • ₹{selected.amountInr.toLocaleString('en-IN')}
+                    </span>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        selected.provisionalCredit.status === 'APPLIED'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : selected.provisionalCredit.status === 'REVERSED'
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-slate-100 text-slate-500 border-slate-200'
+                      }`}
+                    >
+                      Temp Credit (PC): {selected.provisionalCredit.status}
+                      {selected.provisionalCredit.status === 'APPLIED'
+                        ? ` ₹${selected.provisionalCredit.amountInr.toLocaleString('en-IN')}`
+                        : ''}
+                    </span>
                   </div>
                 </div>
                 <StatusBadge state={selected.state} />
