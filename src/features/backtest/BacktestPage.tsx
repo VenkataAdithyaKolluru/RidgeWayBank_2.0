@@ -64,7 +64,7 @@ export const BacktestPage: React.FC = () => {
           }`}
         >
           <BarChart3 className="w-3.5 h-3.5" />
-          Independent Evaluation (24 Cases)
+          Synthetic Deterministic Evaluation (24 Cases)
         </button>
         <button
           type="button"
@@ -319,6 +319,58 @@ export const BacktestPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Next Validation Step (Pilot & Historical Outcome Tracking) */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Next Validation Step: Historical Test &amp; Live Outcome Tracking Plan
+            </h2>
+            <p className="text-xs text-slate-500">
+              How the team will move from synthetic prototype benchmarks to empirical bank
+              validation before production rollout.
+            </p>
+          </div>
+          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200">
+            Pre-Pilot Validation Protocol
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1">
+            <div className="font-semibold text-slate-900">
+              1. Independently Labelled Historical Test
+            </div>
+            <p className="text-slate-600 leading-relaxed">
+              Sample 500&ndash;1,000 closed Ridgeway Bank disputes labelled blind by senior
+              chargeback specialists (independent of engine rules) to measure true out-of-sample
+              precision, recall, and analyst override rate.
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1">
+            <div className="font-semibold text-slate-900">2. Track Deadline Write-Offs</div>
+            <p className="text-slate-600 leading-relaxed">
+              Measure missed <span className="font-mono">17:00 IST</span> network cut-offs and
+              unrecoverable ₹ write-offs in shadow mode against the 9% (₹19 Cr/yr) baseline.
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1">
+            <div className="font-semibold text-slate-900">3. Track Representment Outcomes</div>
+            <p className="text-slate-600 leading-relaxed">
+              Compare final network win/loss rates for assistant-guided reason codes against the
+              ~78% human baseline (~22% wrong-code loss rate).
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1">
+            <div className="font-semibold text-slate-900">4. Track Complaint Rates</div>
+            <p className="text-slate-600 leading-relaxed">
+              Monitor RBI T+10 provisional credit breaches, T+90 closures, and quarterly Ombudsman
+              complaint volume against the ~1,900/qtr baseline.
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

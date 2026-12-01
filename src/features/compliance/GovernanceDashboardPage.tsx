@@ -258,15 +258,15 @@ export const GovernanceDashboardPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
-              Decision &amp; Ownership Matrix (Accountability Model)
+              Proposed Decision &amp; Ownership Model (Pending Bank Team Confirmation)
             </h2>
             <p className="text-xs text-slate-500">
-              Clear separation of duties across workflow execution, conduct policy, fraud
-              escalation, network rule changes, and final human authorization.
+              Proposed separation of duties derived from case-brief governance requirements.
+              Confirmed decisions with live bank teams: <strong>0 (prototype stage)</strong>.
             </p>
           </div>
-          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
-            Maker-Checker &amp; RBAC Enforced
+          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+            Proposed Model (Unconfirmed with Bank Teams)
           </span>
         </div>
         <div className="overflow-x-auto">

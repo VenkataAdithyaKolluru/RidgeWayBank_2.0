@@ -28,7 +28,7 @@ npm run build
 | Case-Brief Problem | Command Center Feature |
 |---|---|
 | **~9% missed network deadlines (₹19 Cr/yr write-offs)** | Deterministic **Deadline Agent** (`17:00 IST` cut-off), 72h Amber & 24h Red alerts, simulated clock controls, and **Daily Network Batch Exporter** (`.CSV` preview per network). |
-| **~22% representment losses from wrong reason codes** | **Reason-Code & Evidence Agent** + **Independent 24-Case AI Evaluation** (accuracy, macro precision/recall, and failure examples) + **60-Case Rule Benchmark**. |
+| **~22% representment losses from wrong reason codes** | **Reason-Code & Evidence Agent** + **Synthetic 24-Case Deterministic Evaluation** (accuracy, macro precision/recall, and failure examples) + **60-Case Rule Benchmark**. |
 | **~31% "I don't recognise this transaction" disputes** | **Customer Portal Clarity Gate** + **Clarity Agent Hub** mapping raw descriptors (e.g. `BNDL TECH PVT LTD BLR`) to trading name, category, city, and auth method with live deflection tracking. |
 | **34-day median resolution & 3.4 human touches** | **Risk-Tiered Maker-Checker** (`< ₹5,000` high confidence = 1 analyst; `>= ₹5,000`/override/RBI breach = Operations Supervisor) + Agent-Assist Sidecar. |
 | **RBI Ombudsman complaints (+40%/yr)** | **Dual-Clock SLA Engine** tracking T+10 provisional credit, T+90 final resolution, T+8 / T+75 automatic Breach Watchlist escalation, and 3-working-day zero-liability flag. |
@@ -51,4 +51,4 @@ npm run build
 5. **Conduct & Compliance Reviewer (`COMPLIANCE_REVIEWER`)**: **Governance Dashboard** (including the **Decision & Ownership Matrix**) and **Locked Templates** owner; not in the per-ticket loop.
 6. **Fraud Risk Analyst (`FRAUD_RISK_ANALYST`)**: Dedicated **Fraud Handoff** view for `FRAUD_HANDOFF` cases and adversarial/blocked emails.
 7. **Executive (`EXECUTIVE`)**: **Business Dashboard** and **Live Architecture** metrics.
-8. **Administrator (`ADMINISTRATOR`)**: **Admin Command** (Agent Registry, Prompt Studio, Models & Settings, Cost Dashboard, Tracing Panel, Versioned Network Rules with reviewer approval & open-case impact, MCP Connections, Synthetic Data Controls) + **Backtest & Independent AI Evaluation**.
+8. **Administrator (`ADMINISTRATOR`)**: **Admin Command** (Agent Registry, Prompt Studio, Models & Settings, Cost Dashboard, Tracing Panel, Versioned Network Rules with reviewer approval & open-case impact, MCP Connections, Synthetic Data Controls) + **Backtest & Synthetic Deterministic Evaluation**.
