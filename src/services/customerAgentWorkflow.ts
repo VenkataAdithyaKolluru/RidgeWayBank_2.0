@@ -73,13 +73,13 @@ export const CATEGORY_LABELS: Record<DisputeCategory, string> = {
 
 export const CUSTOMER_FRIENDLY_STATUS: Record<DisputeState, string> = {
   RAISED: 'Dispute registered',
-  CATEGORISED: 'Under review',
+  CATEGORISED: 'Verified & categorised',
   AWAITING_CUSTOMER_INFO: 'Awaiting evidence / information',
-  PROVISIONAL_CREDIT_DECISION: 'Awaiting authorized approval',
-  EVIDENCE_GATHERING: 'Evidence verification',
-  READY_TO_FILE: 'Awaiting authorized approval',
-  QUEUED_FOR_DAILY_BATCH: 'Queued for network filing',
-  FILED_WITH_NETWORK: 'Chargeback filed',
+  PROVISIONAL_CREDIT_DECISION: 'Approved by Analyst — Pending Stage-4 Governance Approval',
+  EVIDENCE_GATHERING: 'Evidence verified',
+  READY_TO_FILE: 'Approved for network filing',
+  QUEUED_FOR_DAILY_BATCH: 'Approved & Queued for Daily Network Batch',
+  FILED_WITH_NETWORK: 'Approved & Filed with Card Network',
   REPRESENTMENT: 'Merchant response received',
   PRE_ARBITRATION: 'Further evidence required',
   RESOLVED_CREDITED: 'Resolved (Credited)',
@@ -537,10 +537,20 @@ export function formatTransactionTimeIst(iso: string): string {
   })} IST`;
 }
 
-export function formatDisputeStatusSummary(myDisputes: Dispute[], query: string): string {
+export function formatDisputeStatusSummary(
+  myDisputes: Dispute[],
+  query: string,
+  customerUpdates: Array<{ disputeId: string; message: string; timestamp: string }> = []
+): string {
   if (myDisputes.length === 0) {
     return 'You currently have no active or past disputes on file. Would you like to raise a new dispute?';
   }
+  const latestNoteFor = (dispute: Dispute) => {
+    const upd = customerUpdates.find((u) => u.disputeId === dispute.id);
+    if (upd) return `\n  Latest update: ${upd.message}`;
+    const lastTl = dispute.timeline[dispute.timeline.length - 1];
+    return lastTl?.reason ? `\n  Latest update: ${lastTl.reason}` : '';
+  };
   const match = query.match(/RW-\d{4}-\d+/i);
   if (match) {
     const found = myDisputes.find((d) => d.caseRef.toLowerCase() === match[0].toLowerCase());
@@ -552,7 +562,7 @@ export function formatDisputeStatusSummary(myDisputes: Dispute[], query: string)
           : found.provisionalCredit.status === 'REVERSED'
           ? 'Temporary credit was reversed upon final resolution.'
           : 'Temporary credit is under review / not yet issued.';
-      return `Case **${found.caseRef}** (${found.merchantName}, ₹${found.amountInr.toLocaleString('en-IN')}) → **${friendly}**.\n${pcNote}`;
+      return `Case **${found.caseRef}** (${found.merchantName}, ₹${found.amountInr.toLocaleString('en-IN')}) → **${friendly}**.${latestNoteFor(found)}\n${pcNote}`;
     }
     return `I couldn't find case ${match[0].toUpperCase()} under your account. Showing your recent cases instead.`;
   }
@@ -560,7 +570,7 @@ export function formatDisputeStatusSummary(myDisputes: Dispute[], query: string)
   return `You have **${myDisputes.length}** dispute(s). Most recent:\n${top
     .map(
       (d) =>
-        `• ${d.caseRef} — ${d.merchantName} (₹${d.amountInr.toLocaleString('en-IN')}) → ${CUSTOMER_FRIENDLY_STATUS[d.state]}`
+        `• ${d.caseRef} — ${d.merchantName} (₹${d.amountInr.toLocaleString('en-IN')}) → ${CUSTOMER_FRIENDLY_STATUS[d.state]}${latestNoteFor(d)}`
     )
     .join('\n')}`;
 }

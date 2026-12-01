@@ -679,13 +679,20 @@ export const EmailQueuePage: React.FC = () => {
                   <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
                   Attachments: {selected.attachments.length > 0 ? selected.attachments.join(', ') : 'None (will auto-request missing proofs)'}
                 </span>
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Approve &amp; Send to Analyst Queue
-                </button>
+                {selected.bucket === 'AUTO_RAISED' ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    Auto-Approved to Dispute Queue
+                  </span>
+                ) : (
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Approve &amp; Send to Analyst Queue
+                  </button>
+                )}
               </div>
             </form>
           )}

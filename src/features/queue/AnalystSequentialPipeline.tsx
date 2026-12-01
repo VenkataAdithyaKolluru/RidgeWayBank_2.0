@@ -216,6 +216,29 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
           'Critic Orchestrator: Eligible for Daily Batch Exporter, awaiting operator confirmation.'
         );
       }
+    } else if (
+      (routing.decision === 'APPROVAL_REQUIRED_REASON_CODE' ||
+        routing.decision === 'APPROVAL_REQUIRED_HIGH_VALUE') &&
+      (dispute.state === 'RAISED' || dispute.state === 'CATEGORISED')
+    ) {
+      try {
+        if (dispute.state === 'RAISED') {
+          transitionDisputeState(
+            dispute.id,
+            'CATEGORISED',
+            'Critic Orchestrator: all 4 agents >90% confidence'
+          );
+        }
+        transitionDisputeState(
+          dispute.id,
+          'PROVISIONAL_CREDIT_DECISION',
+          `Critic Orchestrator: all scores >90% — auto-routed to Stage-4 Ops Governance Approver (${sug.reasonCode})`
+        );
+        setCriticDecisionNote(routing.summary);
+        onForwardedToSupervisor(dispute.id);
+      } catch {
+        setCriticDecisionNote(routing.summary);
+      }
     } else {
       setCriticDecisionNote(routing.summary);
     }
@@ -492,6 +515,12 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
               Automatically sent to Daily Batch Exporter
+            </span>
+          ) : routingDecision === 'APPROVAL_REQUIRED_REASON_CODE' ||
+            routingDecision === 'APPROVAL_REQUIRED_HIGH_VALUE' ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
+              <CheckCircle2 className="w-3.5 h-3.5 text-amber-600" />
+              Automatically routed to Stage-4 Ops Governance Approver
             </span>
           ) : (
             <button

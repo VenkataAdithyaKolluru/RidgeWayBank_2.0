@@ -1,10 +1,7 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
-  CreditCard,
   Send,
-  ArrowRight,
   ShieldCheck,
   FileCheck2,
   Database,
@@ -30,8 +27,7 @@ export const SupervisorWorkbench: React.FC<Props> = ({
   onStatusMsg,
 }) => {
   const { currentUser, rules, settings, updateDispute, transitionDisputeState } = useAppStore();
-  const navigate = useNavigate();
-  const [loadingPc, setLoadingPc] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   if (!currentUser) return null;
 
@@ -40,36 +36,26 @@ export const SupervisorWorkbench: React.FC<Props> = ({
   const mcCheck = validateMakerChecker(dispute.preparedByUserId, currentUser.id);
   const pcApplied = dispute.provisionalCredit.status === 'APPLIED';
 
-  const handleApprovePc = async () => {
-    setLoadingPc(true);
+  const handleApproveAndSendToBatch = async () => {
+    setSubmitting(true);
     try {
-      const updated = await disputeService.applyProvisionalCreditDecision({
-        dispute,
-        actorId: currentUser.id,
-        actorName: currentUser.name,
-        actorRole: currentUser.role,
-        requiresSupervisor: pcTier.requiresSupervisor,
-        nowIso: settings.simulatedNowIso,
-      });
-      updateDispute(updated);
-      onStatusMsg(
-        'OK',
-        `Approved Provisional Credit of ₹${dispute.amountInr.toLocaleString('en-IN')} on ${dispute.caseRef}.`
-      );
-    } catch (err) {
-      onStatusMsg('ERR', err instanceof Error ? err.message : 'Unable to approve Provisional Credit');
-    } finally {
-      setLoadingPc(false);
-    }
-  };
+      if (!pcApplied && mcCheck.valid) {
+        const updated = await disputeService.applyProvisionalCreditDecision({
+          dispute,
+          actorId: currentUser.id,
+          actorName: currentUser.name,
+          actorRole: currentUser.role,
+          requiresSupervisor: pcTier.requiresSupervisor,
+          nowIso: settings.simulatedNowIso,
+        });
+        updateDispute(updated);
+      }
 
-  const handleSendToBatch = () => {
-    try {
       if (dispute.state === 'PROVISIONAL_CREDIT_DECISION') {
         transitionDisputeState(
           dispute.id,
           'EVIDENCE_GATHERING',
-          'Supervisor verified Analyst evidence & summary'
+          'Ops Governance Approver verified evidence & summary'
         );
       }
       if (
@@ -79,17 +65,19 @@ export const SupervisorWorkbench: React.FC<Props> = ({
         transitionDisputeState(
           dispute.id,
           'READY_TO_FILE',
-          'Supervisor approved for network filing'
+          'Ops Governance Approver approved for network filing'
         );
       }
       transitionDisputeState(
         dispute.id,
         'QUEUED_FOR_DAILY_BATCH',
-        'Sent to Daily 17:00 IST Batch Queue by Operations Supervisor'
+        'Approved & sent to Batch Queue by Ops Governance Approver'
       );
       onSentToBatch(dispute.id);
     } catch (err) {
-      onStatusMsg('ERR', err instanceof Error ? err.message : 'Unable to send to batch queue');
+      onStatusMsg('ERR', err instanceof Error ? err.message : 'Unable to approve & send to batch queue');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -142,12 +130,17 @@ export const SupervisorWorkbench: React.FC<Props> = ({
         </details>
       </div>
 
-      {/* 2. Provisional Credit Maker-Checker Approval */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+      {/* 2. Governance Approval & Send to Batch Queue (Single Action) */}
+      <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-bold text-slate-900 flex items-center gap-2">
-            <CreditCard className="w-4 h-4 text-blue-800" />
-            Step 1: Provisional Credit Approval (Maker-Checker)
+          <div>
+            <div className="text-sm font-bold text-teal-950 flex items-center gap-1.5">
+              <Send className="w-4 h-4 text-teal-700" />
+              Ops Governance Approval &amp; Batch Queue
+            </div>
+            <p className="text-xs text-teal-800 mt-0.5">
+              Approves {dispute.caseRef} (including Provisional Credit if applicable) and sends it directly to the Batch Queue.
+            </p>
           </div>
           <span
             className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
@@ -157,8 +150,8 @@ export const SupervisorWorkbench: React.FC<Props> = ({
             }`}
           >
             {pcApplied
-              ? `Applied: ₹${dispute.provisionalCredit.amountInr.toLocaleString('en-IN')}`
-              : 'Pending Supervisor Approval'}
+              ? `Provisional Credit Applied: ₹${dispute.provisionalCredit.amountInr.toLocaleString('en-IN')}`
+              : 'Pending Governance Approval'}
           </span>
         </div>
 
@@ -174,49 +167,15 @@ export const SupervisorWorkbench: React.FC<Props> = ({
           </div>
         )}
 
-        {!pcApplied && (
+        <div className="flex justify-end">
           <button
             type="button"
-            disabled={loadingPc || !mcCheck.valid}
-            onClick={handleApprovePc}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-white text-xs font-semibold"
+            disabled={submitting}
+            onClick={handleApproveAndSendToBatch}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-semibold"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            {loadingPc
-              ? 'Approving...'
-              : `Approve & Apply Provisional Credit (₹${dispute.amountInr.toLocaleString('en-IN')})`}
-          </button>
-        )}
-      </div>
-
-      {/* 3. Send Dispute to Daily Batch Queue */}
-      <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="text-sm font-bold text-teal-950 flex items-center gap-1.5">
-            <Send className="w-4 h-4 text-teal-700" />
-            Step 2: Send to Daily 17:00 IST Batch Queue
-          </div>
-          <p className="text-xs text-teal-800 mt-0.5">
-            Moves {dispute.caseRef} directly into <code>QUEUED_FOR_DAILY_BATCH</code> for network
-            CSV export.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => navigate('/batch')}
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-800"
-          >
-            Open Batch Exporter <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleSendToBatch}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold"
-          >
-            <Send className="w-3.5 h-3.5" />
-            Send to Batch Queue
+            {submitting ? 'Approving & Sending...' : 'Approve & Send to Batch Queue'}
           </button>
         </div>
       </div>

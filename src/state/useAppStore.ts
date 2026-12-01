@@ -60,6 +60,43 @@ export const DEMO_ACCOUNTS: DemoUser[] = [
   { id: 'usr_owner_1', name: 'Suresh Menon', email: 'suresh.menon@ridgewaybank.in', role: 'PLATFORM_OWNER', title: 'Platform Owner (Executive & Admin)' },
 ];
 
+export interface CustomerStatusUpdate {
+  id: string;
+  disputeId: string;
+  customerId: string;
+  caseRef: string;
+  stage: DisputeState;
+  message: string;
+  timestamp: string;
+}
+
+function buildCustomerStageUpdateMessage(
+  dispute: Dispute,
+  toState: DisputeState,
+  reason: string
+): string {
+  switch (toState) {
+    case 'CATEGORISED':
+      return `Case ${dispute.caseRef} (${dispute.merchantName}) has been verified and categorised by our Dispute Team.`;
+    case 'PROVISIONAL_CREDIT_DECISION':
+      return `Case ${dispute.caseRef} passed initial verification and was forwarded for Stage-4 Ops Governance approval.`;
+    case 'EVIDENCE_GATHERING':
+      return `Supporting evidence for ${dispute.caseRef} has been verified.`;
+    case 'READY_TO_FILE':
+      return `Case ${dispute.caseRef} is approved for card network filing.`;
+    case 'QUEUED_FOR_DAILY_BATCH':
+      return `Approved! Case ${dispute.caseRef} (${dispute.merchantName}) is queued in the Daily Network Batch for filing.`;
+    case 'FILED_WITH_NETWORK':
+      return `Case ${dispute.caseRef} has been filed with ${dispute.network} for chargeback recovery.`;
+    case 'RESOLVED_CREDITED':
+      return `Good news — ${dispute.caseRef} has been resolved in your favour and credited.`;
+    case 'RESOLVED_DEBITED':
+      return `Case ${dispute.caseRef} has been resolved (${reason}).`;
+    default:
+      return `Case ${dispute.caseRef} status updated: ${reason}`;
+  }
+}
+
 interface AppState {
   currentUser: DemoUser | null;
   merchants: Merchant[];
@@ -141,6 +178,7 @@ interface AppState {
   approvePromptVersion: (promptId: string, secondAdminName: string) => void;
   updateLockedTemplate: (templateId: string, subject: string, body: string) => void;
   updateEmailQueueItem: (id: string, patch: Partial<EmailQueueItem>) => void;
+  customerUpdates: CustomerStatusUpdate[];
   addMcpConnection: (conn: McpConnection) => void;
   toggleMcpConnection: (id: string) => void;
   testMcpConnection: (id: string) => void;
@@ -217,6 +255,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   settings: DEFAULT_SETTINGS,
   batchExports: [],
   emailQueue: INITIAL_EMAIL_QUEUE,
+  customerUpdates: [],
   mcpConnections: INITIAL_MCP_CONNECTIONS,
   deflectionCount: initialBundle.disputes.filter((d) => d.state === 'DEFLECTED_BY_MERCHANT_CLARITY').length,
   selectedDisputeId: initialBundle.disputes[0]?.id ?? null,
@@ -570,8 +609,18 @@ export const useAppStore = create<AppState>((set, get) => ({
       ...transitioned,
       humanTouches: agentRunId ? transitioned.humanTouches : transitioned.humanTouches + 1,
     };
+    const statusUpdate: CustomerStatusUpdate = {
+      id: `cu_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      disputeId: updated.id,
+      customerId: updated.customerId,
+      caseRef: updated.caseRef,
+      stage: toState,
+      message: buildCustomerStageUpdateMessage(updated, toState, reason),
+      timestamp: state.settings.simulatedNowIso,
+    };
     set({
       disputes: state.disputes.map((d) => (d.id === disputeId ? updated : d)),
+      customerUpdates: [statusUpdate, ...state.customerUpdates],
     });
   },
 
@@ -586,9 +635,24 @@ export const useAppStore = create<AppState>((set, get) => ({
       actorRole: actor.role,
       nowIso: state.settings.simulatedNowIso,
     });
+    const newlyFiledUpdates: CustomerStatusUpdate[] = updatedDisputes
+      .filter((d) => {
+        const prev = state.disputes.find((p) => p.id === d.id);
+        return prev && prev.state !== 'FILED_WITH_NETWORK' && d.state === 'FILED_WITH_NETWORK';
+      })
+      .map((d) => ({
+        id: `cu_batch_${d.id}_${Date.now()}`,
+        disputeId: d.id,
+        customerId: d.customerId,
+        caseRef: d.caseRef,
+        stage: 'FILED_WITH_NETWORK',
+        message: buildCustomerStageUpdateMessage(d, 'FILED_WITH_NETWORK', 'Daily network batch export'),
+        timestamp: state.settings.simulatedNowIso,
+      }));
     set({
       disputes: updatedDisputes,
       batchExports: [batchRecord, ...state.batchExports],
+      customerUpdates: [...newlyFiledUpdates, ...state.customerUpdates],
     });
     return batchRecord;
   },

@@ -80,6 +80,7 @@ export const CustomerPortalPage: React.FC = () => {
     agents,
     rules,
     settings,
+    customerUpdates,
     upsertAgentRun,
     raiseDispute,
     attachEvidenceToDispute,
@@ -696,7 +697,14 @@ export const CustomerPortalPage: React.FC = () => {
         intent === 'REFUND_STATUS' ||
         intent === 'TEMPORARY_CREDIT_STATUS'
       ) {
-        appendMessage({ sender: 'BOT', text: formatDisputeStatusSummary(myDisputes, safeInput) });
+        appendMessage({
+          sender: 'BOT',
+          text: formatDisputeStatusSummary(
+            myDisputes,
+            safeInput,
+            customerUpdates.filter((u) => u.customerId === customerId)
+          ),
+        });
         return;
       }
 
@@ -976,7 +984,11 @@ export const CustomerPortalPage: React.FC = () => {
                 appendMessage({ sender: 'CUSTOMER', text: 'Track my dispute & temporary credit' });
                 appendMessage({
                   sender: 'BOT',
-                  text: formatDisputeStatusSummary(myDisputes, 'status'),
+                  text: formatDisputeStatusSummary(
+                    myDisputes,
+                    'status',
+                    customerUpdates.filter((u) => u.customerId === customerId)
+                  ),
                 });
               }}
               className="!px-3 !py-1 !text-[11px]"
