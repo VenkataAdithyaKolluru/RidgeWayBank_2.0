@@ -59,16 +59,16 @@ export const ThemeToggleButton: React.FC<{ compact?: boolean }> = ({ compact = f
       onClick={toggleTheme}
       aria-label={isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
       title={isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
-      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#d1d9e0] dark:border-[#30363d] bg-[#ffffff] dark:bg-[#21262d] hover:bg-[#f3f4f6] dark:hover:bg-[#30363d] text-xs font-medium text-[#1f2328] dark:text-[#e6edf3] transition-colors"
+      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#e8e2f4] dark:border-[#332a4f] bg-white dark:bg-[#211b36] hover:bg-[#f4effb] dark:hover:bg-[#2b2342] text-xs font-semibold text-[#3c3354] dark:text-[#e2dcf2] shadow-xs transition-colors"
     >
       {isDark ? (
         <>
-          <Sun className="w-3.5 h-3.5 text-[#d29922]" />
+          <Sun className="w-3.5 h-3.5 text-amber-400" />
           {!compact && <span>Light</span>}
         </>
       ) : (
         <>
-          <Moon className="w-3.5 h-3.5 text-[#59636e]" />
+          <Moon className="w-3.5 h-3.5 text-[#7c3aed]" />
           {!compact && <span>Dark</span>}
         </>
       )}

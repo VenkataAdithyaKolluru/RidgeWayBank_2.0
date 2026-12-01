@@ -4,13 +4,13 @@
 
 @layer base {
   body {
-    @apply bg-[#f6f8fa] text-[#1f2328] font-sans antialiased selection:bg-[#ddf4ff] selection:text-[#0969da] transition-colors duration-150;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+    @apply bg-[#f4f1fa] text-[#181424] font-sans antialiased selection:bg-[#f5d0fe] selection:text-[#701a75] transition-colors duration-200;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Noto Sans", sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   html.dark body {
-    @apply bg-[#0d1117] text-[#e6edf3] selection:bg-[#1f6feb]/30 selection:text-[#e6edf3];
+    @apply bg-[#0e0b18] text-[#f3f0fa] selection:bg-[#a855f7]/30 selection:text-[#f5d0fe];
   }
 
   .tabular-nums {
@@ -22,186 +22,225 @@
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    @apply bg-[#f6f8fa] dark:bg-[#010409];
+    @apply bg-[#f4f1fa] dark:bg-[#130f21];
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-[#d1d9e0] dark:bg-[#30363d] rounded-full hover:bg-[#afb8c1] dark:hover:bg-[#484f58];
+    @apply bg-[#d8d0eb] dark:bg-[#32294d] rounded-full hover:bg-[#c0b3df] dark:hover:bg-[#463a6b];
   }
 }
 
 /* ==========================================================================
-   GitHub Primer Light & Dark SOLID Surface Harmonization
-   Zero translucent panel backgrounds; solid opaque surfaces matching SignInPage
+   Image 1 Colour Palette + Image 2 Card/Surface Proportions Across All Views
+   Light: Lavender-mist canvas (#f4f1fa), crisp white cards (#ffffff),
+          soft lilac borders (#e8e2f4), Orchid-Violet primary (#8b5cf6 / #d946b8)
+   Dark:  Deep Plum-Obsidian (#0e0b18), elevated (#171326), border (#2b2342)
    ========================================================================== */
+
+/* Light mode subtle card & button harmonization to Image 1 Orchid-Violet palette */
+html:not(.dark) .rounded-xl {
+  border-radius: 1rem;
+}
+html:not(.dark) .border-slate-200,
+html:not(.dark) [class*="border-slate-200/"] {
+  border-color: #e8e2f4 !important;
+}
+html:not(.dark) .bg-slate-50,
+html:not(.dark) [class*="bg-slate-50/"] {
+  background-color: #faf8fd !important;
+}
+html:not(.dark) .bg-blue-800 {
+  background-image: linear-gradient(135deg, #7c3aed 0%, #c940a8 100%) !important;
+  border-color: transparent !important;
+}
+html:not(.dark) .bg-blue-800:hover,
+html:not(.dark) .hover\:bg-blue-900:hover {
+  background-image: linear-gradient(135deg, #6d28d9 0%, #b83298 100%) !important;
+}
+html:not(.dark) .text-blue-800 {
+  color: #7c3aed !important;
+}
+html:not(.dark) .bg-blue-50,
+html:not(.dark) [class*="bg-blue-50/"] {
+  background-color: #f3ecfe !important;
+}
+html:not(.dark) .border-blue-200 {
+  border-color: #ddd0fb !important;
+}
+html:not(.dark) .text-blue-900 {
+  color: #4c1d95 !important;
+}
+
+/* Dark mode solid plum-obsidian surfaces matching Image 1 palette */
 html.dark .bg-white,
 html.dark [class*="bg-white/"] {
-  background-color: #161b22 !important;
+  background-color: #171326 !important;
 }
 html.dark .bg-slate-50,
 html.dark [class*="bg-slate-50/"] {
-  background-color: #0d1117 !important;
+  background-color: #120e1f !important;
 }
 html.dark .bg-slate-100,
 html.dark [class*="bg-slate-100/"] {
-  background-color: #21262d !important;
+  background-color: #211b36 !important;
 }
 html.dark .bg-slate-200,
 html.dark [class*="bg-slate-200/"] {
-  background-color: #262c36 !important;
+  background-color: #2a2344 !important;
 }
 
 html.dark .border-slate-100,
 html.dark .border-slate-200,
 html.dark [class*="border-slate-200/"] {
-  border-color: #30363d !important;
+  border-color: #2b2342 !important;
 }
 html.dark .border-slate-300 {
-  border-color: #3d444d !important;
+  border-color: #3a3059 !important;
 }
 html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
 html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-  border-color: #21262d !important;
+  border-color: #251e3a !important;
 }
 
-html.dark .text-slate-900 { color: #f0f6fc !important; }
-html.dark .text-slate-800 { color: #e6edf3 !important; }
-html.dark .text-slate-700 { color: #c9d1d9 !important; }
-html.dark .text-slate-600 { color: #8b949e !important; }
-html.dark .text-slate-500 { color: #8b949e !important; }
-html.dark .text-slate-400 { color: #8b949e !important; }
+html.dark .text-slate-900 { color: #f8f7fc !important; }
+html.dark .text-slate-800 { color: #eae6f5 !important; }
+html.dark .text-slate-700 { color: #cfc8e2 !important; }
+html.dark .text-slate-600 { color: #9f96b8 !important; }
+html.dark .text-slate-500 { color: #9f96b8 !important; }
+html.dark .text-slate-400 { color: #9f96b8 !important; }
 
 html.dark input,
 html.dark select,
 html.dark textarea {
-  background-color: #0d1117 !important;
-  border-color: #30363d !important;
-  color: #e6edf3 !important;
+  background-color: #100c1c !important;
+  border-color: #332a4f !important;
+  color: #f3f0fa !important;
 }
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #6e7681 !important;
+  color: #70668c !important;
 }
 html.dark .hover\:bg-slate-50:hover,
 html.dark .hover\:bg-slate-100:hover {
-  background-color: #21262d !important;
+  background-color: #211b36 !important;
 }
 
-/* Solid Opaque Status Surfaces in Dark Mode (GitHub Primer Dark) */
+html.dark .bg-blue-800 {
+  background-image: linear-gradient(135deg, #7c3aed 0%, #c940a8 100%) !important;
+}
 html.dark [class*="bg-blue-50"],
 html.dark .bg-blue-100 {
-  background-color: #121d2f !important;
+  background-color: #211838 !important;
 }
 html.dark [class*="border-blue-1"],
 html.dark [class*="border-blue-2"],
 html.dark [class*="border-blue-3"],
 html.dark [class*="border-blue-900/"] {
-  border-color: #264875 !important;
+  border-color: #4c3380 !important;
 }
 html.dark .text-blue-700,
 html.dark .text-blue-800,
 html.dark .text-blue-900,
 html.dark .text-blue-950 {
-  color: #79c0ff !important;
+  color: #c4b5fd !important;
 }
 
 html.dark [class*="bg-indigo-50"],
 html.dark .bg-indigo-100 {
-  background-color: #1a182b !important;
+  background-color: #221738 !important;
 }
 html.dark [class*="border-indigo-2"],
 html.dark [class*="border-indigo-3"] {
-  border-color: #3e346b !important;
+  border-color: #4e3485 !important;
 }
 html.dark .text-indigo-600,
 html.dark .text-indigo-700,
 html.dark .text-indigo-800,
 html.dark .text-indigo-900 {
-  color: #bc8cff !important;
+  color: #d8b4fe !important;
 }
 
 html.dark [class*="bg-emerald-50"],
 html.dark .bg-emerald-100 {
-  background-color: #11221a !important;
+  background-color: #11241f !important;
 }
 html.dark [class*="border-emerald-2"],
 html.dark [class*="border-emerald-800/"] {
-  border-color: #235733 !important;
+  border-color: #215948 !important;
 }
 html.dark .text-emerald-600,
 html.dark [class*="text-emerald-700"],
 html.dark .text-emerald-800,
 html.dark .text-emerald-900 {
-  color: #3fb950 !important;
+  color: #6ee7b7 !important;
 }
 
 html.dark [class*="bg-teal-50"],
 html.dark .bg-teal-100 {
-  background-color: #11221e !important;
+  background-color: #112423 !important;
 }
 html.dark [class*="border-teal-2"],
 html.dark [class*="border-teal-800/"] {
-  border-color: #23574b !important;
+  border-color: #215956 !important;
 }
 html.dark .text-teal-700,
 html.dark .text-teal-800,
 html.dark .text-teal-950 {
-  color: #56d364 !important;
+  color: #5eead4 !important;
 }
 
 html.dark [class*="bg-sky-50"],
 html.dark .bg-cyan-50 {
-  background-color: #121f2e !important;
+  background-color: #132136 !important;
 }
 html.dark .border-sky-200,
 html.dark .border-cyan-200,
 html.dark [class*="border-sky-800/"] {
-  border-color: #264a6e !important;
+  border-color: #284b75 !important;
 }
 html.dark .text-sky-800,
 html.dark .text-cyan-800 {
-  color: #79c0ff !important;
+  color: #93c5fd !important;
 }
 
 html.dark [class*="bg-amber-50"],
 html.dark .bg-amber-100 {
-  background-color: #221b11 !important;
+  background-color: #261d14 !important;
 }
 html.dark [class*="border-amber-2"],
 html.dark [class*="border-amber-3"],
 html.dark [class*="border-amber-700/"] {
-  border-color: #5c4314 !important;
+  border-color: #5e441c !important;
 }
 html.dark .text-amber-600,
 html.dark .text-amber-700,
 html.dark [class*="text-amber-800"],
 html.dark .text-amber-900 {
-  color: #e3b341 !important;
+  color: #fcd34d !important;
 }
 
 html.dark [class*="bg-orange-50"] {
-  background-color: #241912 !important;
+  background-color: #281b15 !important;
 }
 html.dark .border-orange-200,
 html.dark [class*="border-orange-700/"] {
-  border-color: #633c1b !important;
+  border-color: #663d21 !important;
 }
 html.dark .text-orange-800 {
-  color: #f0883e !important;
+  color: #fdba74 !important;
 }
 
-/* Muted Solid Crimson-Charcoal instead of harsh red in Dark Mode */
 html.dark [class*="bg-red-50"],
 html.dark .bg-red-100,
 html.dark [class*="bg-rose-50"],
 html.dark .bg-rose-100 {
-  background-color: #1f1517 !important;
+  background-color: #241520 !important;
 }
 html.dark [class*="border-red-2"],
 html.dark [class*="border-red-3"],
 html.dark [class*="border-red-800/"],
 html.dark [class*="border-rose-2"],
 html.dark [class*="border-rose-3"] {
-  border-color: #5a272a !important;
+  border-color: #632944 !important;
 }
 html.dark .text-red-600,
 html.dark [class*="text-red-700"],
@@ -210,24 +249,24 @@ html.dark .text-red-900,
 html.dark .text-rose-700,
 html.dark .text-rose-800,
 html.dark .text-rose-900 {
-  color: #ff7b72 !important;
+  color: #fda4af !important;
 }
 html.dark .bg-red-600 {
-  background-color: #da3633 !important;
+  background-color: #be185d !important;
 }
 html.dark .bg-red-600:hover,
 html.dark .hover\:bg-red-700:hover {
-  background-color: #b62324 !important;
+  background-color: #9d174d !important;
 }
 
 html.dark .bg-violet-50 {
-  background-color: #1b172b !important;
+  background-color: #211738 !important;
 }
 html.dark .border-violet-200 {
-  border-color: #41336e !important;
+  border-color: #4c3380 !important;
 }
 html.dark .text-violet-800 {
-  color: #bc8cff !important;
+  color: #d8b4fe !important;
 }
 
 @layer utilities {

@@ -11,7 +11,6 @@ import {
   Sparkles,
   Clock,
   CheckCircle2,
-  GitBranch,
 } from 'lucide-react';
 import { DEMO_ACCOUNTS, useAppStore } from '../../state/useAppStore';
 import { ThemeToggleButton } from '../../state/useTheme';
@@ -85,50 +84,49 @@ export const SignInPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f6f8fa] dark:bg-[#0d1117] text-[#1f2328] dark:text-[#e6edf3] flex flex-col lg:flex-row">
-      {/* Left Branding Panel — GitHub Primer Dark Canvas */}
-      <div className="lg:w-5/12 relative overflow-hidden bg-[#0d1117] border-b lg:border-b-0 lg:border-r border-[#30363d] text-[#f0f6fc] p-8 lg:p-12 flex flex-col justify-between">
-        <div
-          className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[#1f6feb]/15 blur-3xl"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -bottom-24 -right-16 w-72 h-72 rounded-full bg-[#238636]/15 blur-3xl"
-          aria-hidden="true"
-        />
+    <div className="min-h-screen bg-gradient-to-br from-[#d9d4f7] via-[#ebd7f4] to-[#dce7fb] dark:from-[#0d0a17] dark:via-[#161028] dark:to-[#0f1324] flex items-center justify-center p-4 sm:p-6 lg:p-10 relative">
+      <div className="absolute top-4 right-4 z-20">
+        <ThemeToggleButton />
+      </div>
 
-        <div className="relative z-10 space-y-7 my-auto">
-          {/* Brand Logo */}
-          <div className="flex items-center gap-3.5">
-            <div className="relative w-11 h-11 rounded-full bg-[#f0f6fc] flex items-center justify-center shadow-sm">
-              <Shield className="w-5 h-5 text-[#0d1117]" />
-              <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#238636] border-2 border-[#0d1117]" />
+      {/* Framed Split Container (Image 1 Palette + Image 2 Proportions) */}
+      <div className="w-full max-w-5xl rounded-[26px] bg-white/95 dark:bg-[#171326] border border-white/80 dark:border-[#2b2342] shadow-[0_24px_60px_rgba(109,40,217,0.14)] p-2.5 sm:p-3 grid grid-cols-1 lg:grid-cols-12 gap-3 animate-fade-in-up">
+        {/* Left Aura Visual Panel */}
+        <div className="lg:col-span-6 relative overflow-hidden rounded-[20px] bg-gradient-to-br from-[#c9b8fb] via-[#f0bce8] to-[#b8d8fc] dark:from-[#261a45] dark:via-[#3b1c4a] dark:to-[#1a2749] p-7 sm:p-9 flex flex-col justify-between min-h-[420px] lg:min-h-[540px]">
+          {/* Soft Glass Sphere Inspiration (Image 1) */}
+          <div
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-52 h-52 rounded-full bg-gradient-to-b from-white/75 via-[#f472b6]/40 to-[#38bdf8]/35 dark:from-white/15 dark:via-[#d946b8]/30 dark:to-[#7c3aed]/30 blur-[1px] shadow-2xl border border-white/50 dark:border-white/10"
+            aria-hidden="true"
+          />
+
+          <div className="relative z-10 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-white/90 dark:bg-[#171326]/90 shadow-sm flex items-center justify-center border border-white">
+              <Shield className="w-5 h-5 text-[#9333ea] dark:text-[#e879f9]" />
             </div>
             <div>
-              <div className="text-lg font-semibold tracking-tight text-[#f0f6fc]">
+              <div className="text-sm font-bold tracking-tight text-[#181424] dark:text-white">
                 Ridgeway Bank
               </div>
-              <div className="text-xs text-[#8b949e] font-medium flex items-center gap-1.5">
-                <GitBranch className="w-3 h-3 text-[#58a6ff]" />
-                Card Disputes Command Center
+              <div className="text-[11px] font-medium text-[#4c3a6e] dark:text-[#d8b4fe]">
+                Smart AI Dispute Command
               </div>
             </div>
           </div>
 
-          {/* Big Headline + Small Sentence */}
-          <div className="space-y-2.5 max-w-md">
-            <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight leading-tight text-[#f0f6fc]">
+          <div className="relative z-10 space-y-4 my-auto py-6">
+            <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#5b21b6] dark:text-[#e879f9]">
+              Intelligent AI Assistance
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-tight text-[#181424] dark:text-white">
               Resolve Card Disputes Faster with Critic-Verified AI.
             </h1>
-            <p className="text-sm text-[#8b949e] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#3c3354] dark:text-[#d8d0eb] leading-relaxed max-w-md">
               Instant cardholder clarity, automated network cut-off protection, and compliant RBI
-              resolution in one command center.
+              resolution in one unified workspace.
             </p>
-          </div>
 
-          {/* Interactive GitHub-Style Tabbed Showcase */}
-          <div className="space-y-3 max-w-md pt-1">
-            <div className="flex flex-wrap gap-1.5">
+            {/* Interactive Pillar Pills */}
+            <div className="flex flex-wrap gap-1.5 pt-1">
               {SHOWCASE_PILLARS.map((pillar) => {
                 const Icon = pillar.icon;
                 const isActive = pillar.id === activePillar.id;
@@ -137,10 +135,10 @@ export const SignInPage: React.FC = () => {
                     key={pillar.id}
                     type="button"
                     onClick={() => setActivePillarId(pillar.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                       isActive
-                        ? 'bg-[#21262d] text-[#f0f6fc] border-[#58a6ff]'
-                        : 'bg-[#161b22] text-[#8b949e] border-[#30363d] hover:text-[#e6edf3] hover:border-[#484f58]'
+                        ? 'bg-[#181424] text-white shadow-sm dark:bg-white dark:text-[#181424]'
+                        : 'bg-white/70 text-[#3c3354] hover:bg-white dark:bg-white/10 dark:text-slate-200'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -150,139 +148,154 @@ export const SignInPage: React.FC = () => {
               })}
             </div>
 
-            <div className="rounded-md bg-[#161b22] border border-[#30363d] p-4 space-y-2">
+            <div className="rounded-2xl bg-white/80 dark:bg-[#171326]/85 backdrop-blur-md border border-white/80 dark:border-white/10 p-3.5 space-y-1 shadow-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#11221a] border border-[#235733] text-[#3fb950]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#9333ea] dark:text-[#e879f9]">
                   {activePillar.badge}
                 </span>
-                <span className="text-[11px] font-mono text-[#79c0ff] bg-[#121d2f] border border-[#264875] px-2 py-0.5 rounded-md tabular-nums">
+                <span className="text-[11px] font-semibold text-[#5b21b6] dark:text-[#c4b5fd] tabular-nums">
                   {activePillar.metric}
                 </span>
               </div>
-              <div className="text-sm font-semibold text-[#f0f6fc]">{activePillar.title}</div>
-              <p className="text-xs text-[#8b949e] leading-relaxed">{activePillar.detail}</p>
+              <div className="text-xs font-bold text-[#181424] dark:text-white">
+                {activePillar.title}
+              </div>
+              <p className="text-[11px] text-[#4e4568] dark:text-[#cfc8e2] leading-relaxed">
+                {activePillar.detail}
+              </p>
             </div>
+          </div>
+
+          <div className="relative z-10 text-[11px] font-medium text-[#4c3a6e]/80 dark:text-[#c4b5fd]/80">
+            Ridgeway Bank • Synthetic Prototype Environment
           </div>
         </div>
 
-        <div className="relative z-10 pt-6 text-[11px] text-[#8b949e]">
-          Ridgeway Bank Operations • Synthetic Sandbox Environment
-        </div>
-      </div>
+        {/* Right Sign-In Panel */}
+        <div className="lg:col-span-6 flex flex-col justify-between p-5 sm:p-8 rounded-[20px] bg-[#faf8fd] dark:bg-[#141022]">
+          <div className="space-y-5 my-auto">
+            {!showCredentials ? (
+              <>
+                <div className="space-y-1">
+                  <div className="w-9 h-9 rounded-xl bg-white dark:bg-[#211b36] border border-[#e8e2f4] dark:border-[#332a4f] shadow-xs flex items-center justify-center mb-3">
+                    <Sparkles className="w-4 h-4 text-[#c940a8]" />
+                  </div>
+                  <h2 className="text-2xl font-bold text-[#181424] dark:text-white tracking-tight">
+                    Welcome Back
+                  </h2>
+                  <p className="text-xs text-[#6b6480] dark:text-[#9f96b8]">
+                    Select your operational role to sign in to your unified workspace.
+                  </p>
+                </div>
 
-      {/* Right Login Interface — GitHub Primer Card */}
-      <div className="flex-1 flex flex-col justify-center items-center p-6 lg:p-10 relative">
-        <div className="absolute top-5 right-5">
-          <ThemeToggleButton />
-        </div>
-        <div className="w-full max-w-lg bg-[#ffffff] dark:bg-[#161b22] rounded-md border border-[#d1d9e0] dark:border-[#30363d] p-6 sm:p-8 space-y-5 animate-fade-in-up">
-          {!showCredentials ? (
-            <>
-              <div>
-                <h2 className="text-xl font-semibold text-[#1f2328] dark:text-[#f0f6fc] tracking-tight">
-                  Sign in to Ridgeway
-                </h2>
-                <p className="text-xs text-[#59636e] dark:text-[#8b949e] mt-1">
-                  Select your operational role to continue.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {DEMO_ACCOUNTS.map((acc) => (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {DEMO_ACCOUNTS.map((acc) => (
+                    <button
+                      key={acc.role}
+                      type="button"
+                      onClick={() => handleSelectRole(acc.role)}
+                      className={`text-left rounded-2xl border p-3.5 transition-all group ${
+                        selectedRole === acc.role
+                          ? 'border-[#c940a8] bg-white dark:bg-[#211b36] shadow-[0_6px_20px_rgba(201,64,168,0.12)]'
+                          : 'border-[#e8e2f4] dark:border-[#2b2342] bg-white/80 dark:bg-[#171326] hover:border-[#a855f7] hover:bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-bold text-[#9333ea] dark:text-[#e879f9] uppercase tracking-wider">
+                          {acc.role.replace(/_/g, ' ')}
+                        </span>
+                        <UserCheck className="w-3.5 h-3.5 text-[#9f96b8] group-hover:text-[#c940a8] transition-colors" />
+                      </div>
+                      <div className="text-sm font-bold text-[#181424] dark:text-white mt-1">
+                        {acc.name}
+                      </div>
+                      <div className="text-[11px] text-[#6b6480] dark:text-[#9f96b8] mt-0.5">
+                        {acc.title}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <form onSubmit={handleLogin} className="space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-[#e8e2f4] dark:border-[#2b2342]">
                   <button
-                    key={acc.role}
                     type="button"
-                    onClick={() => handleSelectRole(acc.role)}
-                    className={`text-left rounded-md border p-3 transition-colors group ${
-                      selectedRole === acc.role
-                        ? 'border-[#0969da] dark:border-[#58a6ff] bg-[#ddf4ff]/50 dark:bg-[#388bfd]/10'
-                        : 'border-[#d1d9e0] dark:border-[#30363d] bg-[#ffffff] dark:bg-[#0d1117] hover:border-[#0969da] dark:hover:border-[#58a6ff] hover:bg-[#f6f8fa] dark:hover:bg-[#21262d]'
-                    }`}
+                    onClick={() => {
+                      setShowCredentials(false);
+                      setError('');
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7c3aed] dark:text-[#d8b4fe] hover:underline"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-semibold text-[#0969da] dark:text-[#58a6ff] uppercase tracking-wider">
-                        {acc.role.replace(/_/g, ' ')}
-                      </span>
-                      <UserCheck className="w-3.5 h-3.5 text-[#59636e] dark:text-[#8b949e] group-hover:text-[#0969da] dark:group-hover:text-[#58a6ff] transition-colors" />
-                    </div>
-                    <div className="text-sm font-semibold text-[#1f2328] dark:text-[#f0f6fc] mt-0.5">
-                      {acc.name}
-                    </div>
-                    <div className="text-[11px] text-[#59636e] dark:text-[#8b949e]">{acc.title}</div>
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    Change role
                   </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#d1d9e0] dark:border-[#30363d]">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f3ecfe] dark:bg-[#221738] border border-[#ddd0fb] dark:border-[#4c3380] text-[11px] font-semibold text-[#6d28d9] dark:text-[#d8b4fe]">
+                    <Lock className="w-3 h-3" />
+                    {selectedAccount.title}
+                  </span>
+                </div>
+
+                <div>
+                  <h2 className="text-xl font-bold text-[#181424] dark:text-white tracking-tight">
+                    Welcome Back, {selectedAccount.name}
+                  </h2>
+                  <p className="text-xs text-[#6b6480] dark:text-[#9f96b8] mt-0.5">
+                    Sign in to access your {selectedRole.replace(/_/g, ' ').toLowerCase()} workspace.
+                  </p>
+                </div>
+
+                <label className="block text-xs font-semibold text-[#3c3354] dark:text-[#cfc8e2]">
+                  Email
+                  <div className="relative mt-1.5">
+                    <Mail className="w-4 h-4 text-[#9f96b8] absolute left-3.5 top-2.5" />
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="user@ridgewaybank.in"
+                      className="w-full rounded-xl bg-white dark:bg-[#100c1c] border border-[#e8e2f4] dark:border-[#332a4f] pl-10 pr-3 py-2.5 text-sm text-[#181424] dark:text-white focus:outline-none focus:border-[#c940a8] transition-colors"
+                      required
+                    />
+                  </div>
+                </label>
+
+                <label className="block text-xs font-semibold text-[#3c3354] dark:text-[#cfc8e2]">
+                  Password
+                  <div className="relative mt-1.5">
+                    <KeyRound className="w-4 h-4 text-[#9f96b8] absolute left-3.5 top-2.5" />
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter password"
+                      className="w-full rounded-xl bg-white dark:bg-[#100c1c] border border-[#e8e2f4] dark:border-[#332a4f] pl-10 pr-3 py-2.5 text-sm text-[#181424] dark:text-white focus:outline-none focus:border-[#c940a8] transition-colors"
+                      required
+                    />
+                  </div>
+                </label>
+
+                {error && (
+                  <div className="text-xs text-[#be185d] dark:text-[#fda4af]">{error}</div>
+                )}
+
                 <button
-                  type="button"
-                  onClick={() => {
-                    setShowCredentials(false);
-                    setError('');
-                  }}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0969da] dark:text-[#58a6ff] hover:underline"
+                  type="submit"
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#8b5cf6] to-[#d946b8] hover:from-[#7c3aed] hover:to-[#c026d3] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(201,64,168,0.28)] transition-all"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  Change role
+                  Sign In
+                  <ArrowRight className="w-4 h-4" />
                 </button>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ddf4ff] dark:bg-[#388bfd]/15 border border-[#54aeff]/40 dark:border-[#388bfd]/40 text-[11px] font-medium text-[#0969da] dark:text-[#58a6ff]">
-                  <Lock className="w-3 h-3" />
-                  {selectedAccount.title}
-                </span>
-              </div>
+              </form>
+            )}
+          </div>
 
-              <div>
-                <h2 className="text-lg font-semibold text-[#1f2328] dark:text-[#f0f6fc] tracking-tight">
-                  Sign in as {selectedAccount.name}
-                </h2>
-                <p className="text-xs text-[#59636e] dark:text-[#8b949e] mt-0.5">
-                  Enter your credentials to open the {selectedRole.replace(/_/g, ' ').toLowerCase()} workspace.
-                </p>
-              </div>
-
-              <label className="block text-xs font-medium text-[#1f2328] dark:text-[#e6edf3]">
-                Username or email address
-                <div className="relative mt-1">
-                  <Mail className="w-4 h-4 text-[#59636e] dark:text-[#8b949e] absolute left-3 top-2.5" />
-                  <input
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="user@ridgewaybank.in"
-                    className="w-full rounded-md bg-[#f6f8fa] dark:bg-[#0d1117] border border-[#d1d9e0] dark:border-[#30363d] pl-9 pr-3 py-2 text-sm text-[#1f2328] dark:text-[#e6edf3] focus:outline-none focus:border-[#0969da] dark:focus:border-[#58a6ff] transition-colors"
-                    required
-                  />
-                </div>
-              </label>
-
-              <label className="block text-xs font-medium text-[#1f2328] dark:text-[#e6edf3]">
-                Password
-                <div className="relative mt-1">
-                  <KeyRound className="w-4 h-4 text-[#59636e] dark:text-[#8b949e] absolute left-3 top-2.5" />
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter password"
-                    className="w-full rounded-md bg-[#f6f8fa] dark:bg-[#0d1117] border border-[#d1d9e0] dark:border-[#30363d] pl-9 pr-3 py-2 text-sm text-[#1f2328] dark:text-[#e6edf3] focus:outline-none focus:border-[#0969da] dark:focus:border-[#58a6ff] transition-colors"
-                    required
-                  />
-                </div>
-              </label>
-
-              {error && <div className="text-xs text-[#cf222e] dark:text-[#f85149]">{error}</div>}
-
-              <button
-                type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2 rounded-md bg-[#1f883d] hover:bg-[#1a7f37] dark:bg-[#238636] dark:hover:bg-[#2ea043] text-sm font-semibold text-white border border-[rgba(31,35,40,0.15)] dark:border-[rgba(240,246,252,0.1)] transition-colors"
-              >
-                Sign in
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </form>
-          )}
+          <div className="mt-6 pt-4 border-t border-[#e8e2f4] dark:border-[#2b2342] flex items-center justify-between text-[11px] text-[#6b6480] dark:text-[#9f96b8]">
+            <span>4 Unified Roles • RBAC Enforced</span>
+            <span className="font-semibold text-[#7c3aed] dark:text-[#d8b4fe]">
+              RBI T+10 / T+90 Ready
+            </span>
+          </div>
         </div>
       </div>
     </div>

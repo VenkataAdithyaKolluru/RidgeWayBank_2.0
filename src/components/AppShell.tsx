@@ -102,7 +102,7 @@ export const AppShell: React.FC = () => {
   const showInfraTelemetry = ['DISPUTE_OPERATOR', 'OPS_GOVERNANCE_APPROVER', 'PLATFORM_OWNER'].includes(currentUser.role);
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#f6f8fa] dark:bg-[#0d1117] text-[#1f2328] dark:text-[#e6edf3] flex flex-col lg:flex-row">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-gradient-to-br from-[#ece8fb] via-[#f6f1fa] to-[#e4ecfc] dark:from-[#0b0914] dark:via-[#120e21] dark:to-[#0d101f] text-[#181424] dark:text-[#f3f0fa] flex flex-col lg:flex-row lg:p-2.5 lg:gap-2.5">
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"
@@ -111,23 +111,23 @@ export const AppShell: React.FC = () => {
         />
       )}
 
-      {/* GitHub Primer Fixed-Viewport Sidebar */}
+      {/* Image 2 Inspired Soft Framed Sidebar with Image 1 Orchid-Violet Palette */}
       <aside
         className={`${
           mobileMenuOpen ? 'fixed inset-y-0 left-0 z-50 flex' : 'hidden'
-        } lg:flex lg:w-60 lg:h-screen lg:sticky lg:top-0 lg:flex-col lg:shrink-0 border-r border-[#d1d9e0] dark:border-[#30363d] bg-[#f6f8fa] dark:bg-[#010409]`}
+        } lg:flex lg:w-60 lg:h-full lg:flex-col lg:shrink-0 lg:rounded-2xl border border-white/80 dark:border-[#2b2342] bg-white/90 dark:bg-[#151123] backdrop-blur-md shadow-[0_8px_30px_rgba(124,58,237,0.06)]`}
       >
         <div className="w-60 flex flex-col h-full">
-          <div className="px-4 py-3 border-b border-[#d1d9e0] dark:border-[#30363d] flex items-center justify-between shrink-0">
+          <div className="px-4 py-3.5 border-b border-[#ece7f6] dark:border-[#2b2342] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-[#1f2328] dark:bg-[#f0f6fc] flex items-center justify-center">
-                <Shield className="w-4 h-4 text-white dark:text-[#0d1117]" />
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#7c3aed] to-[#d946b8] flex items-center justify-center shadow-sm shadow-[#c940a8]/25">
+                <Shield className="w-4 h-4 text-white" />
               </div>
               <div>
-                <div className="text-sm font-semibold tracking-tight text-[#1f2328] dark:text-[#f0f6fc]">
+                <div className="text-sm font-bold tracking-tight text-[#181424] dark:text-white">
                   Ridgeway Bank
                 </div>
-                <div className="text-[11px] font-medium text-[#59636e] dark:text-[#8b949e]">
+                <div className="text-[11px] font-medium text-[#7c3aed] dark:text-[#d8b4fe]">
                   Disputes Command
                 </div>
               </div>
@@ -135,24 +135,24 @@ export const AppShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="lg:hidden p-1 text-[#59636e] hover:text-[#1f2328] dark:text-[#8b949e] dark:hover:text-[#f0f6fc]"
+              className="lg:hidden p-1 text-[#6b6480] hover:text-[#181424] dark:text-[#9f96b8] dark:hover:text-white"
               aria-label="Close navigation"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <nav className="flex-1 min-h-0 p-2 space-y-0.5 overflow-y-auto" aria-label="Role Navigation">
+          <nav className="flex-1 min-h-0 p-2.5 space-y-1 overflow-y-auto" aria-label="Role Navigation">
             {visibleNav.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 onClick={() => setMobileMenuOpen(false)}
                 className={({ isActive }) =>
-                  `relative flex items-center gap-2.5 px-3 py-1.5 rounded-md text-[13px] transition-colors ${
+                  `flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] transition-all ${
                     isActive
-                      ? 'bg-[#eaeef2] dark:bg-[#21262d] text-[#1f2328] dark:text-[#f0f6fc] font-semibold before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-[3px] before:rounded-full before:bg-[#0969da] dark:before:bg-[#58a6ff]'
-                      : 'text-[#59636e] dark:text-[#8b949e] font-medium hover:text-[#1f2328] dark:hover:text-[#e6edf3] hover:bg-[#eaeef2]/60 dark:hover:bg-[#161b22]'
+                      ? 'bg-gradient-to-r from-[#7c3aed] to-[#c940a8] text-white font-semibold shadow-sm shadow-[#c940a8]/20'
+                      : 'text-[#5b5372] dark:text-[#b2a8cc] font-medium hover:text-[#181424] dark:hover:text-white hover:bg-[#f4effb] dark:hover:bg-[#211b36]'
                   }`
                 }
               >
@@ -162,10 +162,10 @@ export const AppShell: React.FC = () => {
             ))}
           </nav>
 
-          <div className="p-3 border-t border-[#d1d9e0] dark:border-[#30363d] space-y-2 bg-[#f6f8fa] dark:bg-[#010409] shrink-0">
-            <div className="text-xs text-[#59636e] dark:text-[#8b949e] px-1 truncate">
+          <div className="p-3 border-t border-[#ece7f6] dark:border-[#2b2342] space-y-2 shrink-0">
+            <div className="text-xs text-[#6b6480] dark:text-[#9f96b8] px-1 truncate">
               Signed in as{' '}
-              <span className="text-[#1f2328] dark:text-[#f0f6fc] font-semibold">
+              <span className="text-[#181424] dark:text-white font-semibold">
                 {currentUser.name}
               </span>
             </div>
@@ -175,7 +175,7 @@ export const AppShell: React.FC = () => {
                 signOut();
                 navigate('/');
               }}
-              className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-md bg-[#ffffff] dark:bg-[#21262d] hover:bg-[#f3f4f6] dark:hover:bg-[#30363d] text-xs font-medium text-[#1f2328] dark:text-[#e6edf3] hover:text-[#cf222e] dark:hover:text-[#f85149] border border-[#d1d9e0] dark:border-[#30363d] transition-colors"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-full bg-[#faf8fd] dark:bg-[#211b36] hover:bg-[#fdf2f8] dark:hover:bg-[#311833] text-xs font-semibold text-[#3c3354] dark:text-[#e2dcf2] hover:text-[#be185d] dark:hover:text-[#fda4af] border border-[#e8e2f4] dark:border-[#332a4f] transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" /> Sign Out
             </button>
@@ -184,9 +184,9 @@ export const AppShell: React.FC = () => {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 lg:h-full">
-        {/* GitHub Primer Top Header */}
-        <header className="sticky top-0 z-30 shrink-0 border-b border-[#d1d9e0] dark:border-[#30363d] bg-[#f6f8fa]/95 dark:bg-[#010409]/95 backdrop-blur-md px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex-1 flex flex-col min-w-0 lg:h-full lg:rounded-2xl lg:border lg:border-white/80 dark:lg:border-[#2b2342] bg-white/75 dark:bg-[#130f21] backdrop-blur-md shadow-[0_8px_30px_rgba(124,58,237,0.06)] overflow-hidden">
+        {/* Top Header */}
+        <header className="sticky top-0 z-30 shrink-0 border-b border-[#ece7f6] dark:border-[#2b2342] bg-white/90 dark:bg-[#151123]/95 backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
