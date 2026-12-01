@@ -19,16 +19,14 @@ import {
 import {
   ARCH_LAYERS,
   ARCH_NODES,
+  ESSENTIAL_ARCH_EDGES,
   type ArchLayerId,
   type ArchNodeMeta,
   type NodeExecStatus,
 } from './architectureModel';
 
 interface Props {
-  density: 'OVERVIEW' | 'DETAILED';
   zoomPct: number;
-  isSimPlaying: boolean;
-  mode: 'LIVE' | 'SIMULATION';
   nodeStatuses: Record<string, NodeExecStatus>;
   selectedNodeId: string;
   onSelectNode: (id: string) => void;
@@ -121,16 +119,13 @@ const STATUS_BADGE: Record<
 };
 
 export const ArchitectureGraphCanvas: React.FC<Props> = ({
-  density,
   zoomPct,
-  isSimPlaying,
-  mode,
   nodeStatuses,
   selectedNodeId,
   onSelectNode,
 }) => {
   const { visibleNodes, positions, layerBands, totalHeight, edges } = useMemo(() => {
-    const vNodes = ARCH_NODES.filter((n) => density === 'DETAILED' || n.overviewVisible);
+    const vNodes = ARCH_NODES;
     const vIds = new Set(vNodes.map((n) => n.id));
     const pos: Record<string, { x: number; y: number; cx: number; cy: number }> = {};
     const bands: Array<{
@@ -180,47 +175,42 @@ export const ArchitectureGraphCanvas: React.FC<Props> = ({
       completed: boolean;
     }> = [];
 
-    for (const src of vNodes) {
-      const p1 = pos[src.id];
-      if (!p1) continue;
-      for (const dstId of src.connectedTo) {
-        if (!vIds.has(dstId)) continue;
-        const p2 = pos[dstId];
-        if (!p2) continue;
+    for (const [srcId, dstId] of ESSENTIAL_ARCH_EDGES) {
+      if (!vIds.has(srcId) || !vIds.has(dstId)) continue;
+      const p1 = pos[srcId];
+      const p2 = pos[dstId];
+      if (!p1 || !p2) continue;
 
-        const sameRow = Math.abs(p1.cy - p2.cy) < 20;
-        let path: string;
-        if (sameRow) {
-          const dir = p2.cx >= p1.cx ? 1 : -1;
-          const x1 = p1.cx + dir * (NODE_W / 2);
-          const x2 = p2.cx - dir * (NODE_W / 2);
-          const arcY = p1.cy - 26;
-          path = `M ${x1} ${p1.cy} Q ${(x1 + x2) / 2} ${arcY} ${x2} ${p2.cy}`;
-        } else {
-          const goingDown = p2.cy > p1.cy;
-          const y1 = goingDown ? p1.y + NODE_H : p1.y;
-          const y2 = goingDown ? p2.y : p2.y + NODE_H;
-          const midY = (y1 + y2) / 2;
-          path = `M ${p1.cx} ${y1} C ${p1.cx} ${midY}, ${p2.cx} ${midY}, ${p2.cx} ${y2}`;
-        }
-
-        const s1 = nodeStatuses[src.id] ?? 'INACTIVE';
-        const s2 = nodeStatuses[dstId] ?? 'INACTIVE';
-        const active =
-          s1 === 'EXECUTING' ||
-          s2 === 'EXECUTING' ||
-          (mode === 'SIMULATION' && isSimPlaying && s1 === 'COMPLETED' && s2 !== 'INACTIVE');
-        const completed = s1 === 'COMPLETED' && s2 === 'COMPLETED';
-
-        edgeList.push({
-          id: `${src.id}->${dstId}`,
-          from: src.id,
-          to: dstId,
-          path,
-          active,
-          completed,
-        });
+      const sameRow = Math.abs(p1.cy - p2.cy) < 20;
+      let path: string;
+      if (sameRow) {
+        const dir = p2.cx >= p1.cx ? 1 : -1;
+        const x1 = p1.cx + dir * (NODE_W / 2);
+        const x2 = p2.cx - dir * (NODE_W / 2);
+        const arcY = p1.cy - 26;
+        path = `M ${x1} ${p1.cy} Q ${(x1 + x2) / 2} ${arcY} ${x2} ${p2.cy}`;
+      } else {
+        const goingDown = p2.cy > p1.cy;
+        const y1 = goingDown ? p1.y + NODE_H : p1.y;
+        const y2 = goingDown ? p2.y : p2.y + NODE_H;
+        const midY = (y1 + y2) / 2;
+        path = `M ${p1.cx} ${y1} C ${p1.cx} ${midY}, ${p2.cx} ${midY}, ${p2.cx} ${y2}`;
       }
+
+      const s1 = nodeStatuses[srcId] ?? 'INACTIVE';
+      const s2 = nodeStatuses[dstId] ?? 'INACTIVE';
+      // Animate ONLY the currently executing step's incoming edges
+      const active = s2 === 'EXECUTING';
+      const completed = s1 === 'COMPLETED' && s2 === 'COMPLETED';
+
+      edgeList.push({
+        id: `${srcId}->${dstId}`,
+        from: srcId,
+        to: dstId,
+        path,
+        active,
+        completed,
+      });
     }
 
     return {
@@ -230,7 +220,7 @@ export const ArchitectureGraphCanvas: React.FC<Props> = ({
       totalHeight: cursorY + 12,
       edges: edgeList,
     };
-  }, [density, nodeStatuses, mode, isSimPlaying]);
+  }, [nodeStatuses]);
 
   return (
     <div className="overflow-auto rounded-2xl border border-[#E4DFFC] bg-[#F8F7FF] p-3 max-h-[78vh]">

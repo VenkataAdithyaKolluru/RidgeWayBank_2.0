@@ -211,6 +211,19 @@ export const ARCH_NODES: ArchNodeMeta[] = [
 
   // Layer 3: Orchestration
   {
+    id: 'orchestrator_agent',
+    layer: 'ORCHESTRATION',
+    title: 'Orchestrator Agent',
+    shortRole: 'Master Agentic Coordinator',
+    responsibility: 'Coordinates Supervisor, Phase-2 Critic, Fraud Risk & Auto-Closure agents across the dispute lifecycle.',
+    technologies: ['Agentic Supervisor', 'Conditional Router'],
+    connectedTo: ['customer_supervisor', 'phase2_critic_orch', 'auto_closure_agent', 'bank_ai_gateway'],
+    inputs: ['Dispute state', 'Agent confidence', 'SLA clocks'],
+    outputs: ['Next agent dispatch', 'Routing decision'],
+    routingConditions: 'Dispatches specialized agents and enforces human-in-the-loop gates.',
+    securityBoundary: 'Routes all LLM calls through BankAIGateway.',
+  },
+  {
     id: 'customer_supervisor',
     layer: 'ORCHESTRATION',
     title: 'Customer AI Supervisor',
@@ -632,6 +645,26 @@ export const ARCH_NODES: ArchNodeMeta[] = [
   },
 ];
 
+export const ESSENTIAL_ARCH_EDGES: Array<[string, string]> = [
+  ['customer_portal', 'role_guard'],
+  ['auto_intake_ui', 'role_guard'],
+  ['role_guard', 'orchestrator_agent'],
+  ['rate_limiter', 'card_platform_svc'],
+  ['orchestrator_agent', 'customer_supervisor'],
+  ['orchestrator_agent', 'phase2_critic_orch'],
+  ['orchestrator_agent', 'auto_closure_agent'],
+  ['customer_supervisor', 'merchant_clarity_agent'],
+  ['phase2_critic_orch', 'reason_code_agent'],
+  ['phase2_critic_orch', 'critic_agent'],
+  ['reason_code_agent', 'bank_ai_gateway'],
+  ['bank_ai_gateway', 'mcp_vault'],
+  ['bank_ai_gateway', 'mcp_network_rules'],
+  ['dispute_service', 'zustand_store'],
+  ['phase2_critic_orch', 'ops_gov_approver'],
+  ['ops_gov_approver', 'daily_batch_exporter'],
+  ['guardrail_agent', 'tracing_service'],
+];
+
 export const WORKFLOW_SCENARIOS: WorkflowScenario[] = [
   {
     id: 'merchant_prevention',
@@ -1004,6 +1037,12 @@ export function computeLiveDisputeNodeStates(params: {
   // Base intake & storage always touched for an existing dispute
   set('zustand_store', 'COMPLETED');
   set('role_guard', 'COMPLETED');
+  set(
+    'orchestrator_agent',
+    ['CLOSED', 'DEFLECTED_BY_MERCHANT_CLARITY'].includes(dispute.state)
+      ? 'COMPLETED'
+      : 'EXECUTING'
+  );
   set('deadline_agent', clocks?.networkAlert === 'MISSED' ? 'BLOCKED' : 'COMPLETED');
 
   if (dispute.intakeChannel === 'EMAIL') {

@@ -1,20 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
-  Bot,
-  Cpu,
-  Database,
+  CheckCircle2,
+  Clock,
   Expand,
   FastForward,
-  Layers,
+  Loader2,
   Minimize2,
   Pause,
   Play,
   RotateCcw,
+  Route,
   Search,
-  ShieldCheck,
   SkipForward,
-  Sparkles,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -25,66 +23,35 @@ import {
   ARCH_NODES,
   WORKFLOW_SCENARIOS,
   computeLiveDisputeNodeStates,
-  type ArchNodeMeta,
   type NodeExecStatus,
 } from './architectureModel';
 import { ArchitectureGraphCanvas } from './ArchitectureGraphCanvas';
 
 type ExploreMode = 'LIVE' | 'SIMULATION';
-type ViewDensity = 'OVERVIEW' | 'DETAILED';
 
-const STATUS_STYLE: Record<
-  NodeExecStatus,
-  { card: string; badge: string; label: string; dot: string }
-> = {
-  COMPLETED: {
-    card: 'border-emerald-300 bg-emerald-50/70 hover:border-emerald-400',
-    badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-    label: 'Completed',
-    dot: 'bg-emerald-500',
-  },
-  EXECUTING: {
-    card: 'border-blue-500 bg-blue-50/80 ring-2 ring-blue-500/20 shadow-sm',
-    badge: 'bg-blue-600 text-white border-blue-600',
-    label: 'Executing',
-    dot: 'bg-blue-600',
-  },
-  PENDING: {
-    card: 'border-amber-300 bg-amber-50/70 hover:border-amber-400',
-    badge: 'bg-amber-100 text-amber-800 border-amber-200',
-    label: 'Pending',
-    dot: 'bg-amber-500',
-  },
-  BLOCKED: {
-    card: 'border-red-300 bg-red-50/70 hover:border-red-400',
-    badge: 'bg-red-100 text-red-800 border-red-200',
-    label: 'Blocked / Alert',
-    dot: 'bg-red-600',
-  },
-  INACTIVE: {
-    card: 'border-slate-200 bg-white hover:border-[#C4B5FD]',
-    badge: 'bg-slate-100 text-slate-600 border-slate-200',
-    label: 'Inactive',
-    dot: 'bg-slate-400',
-  },
+interface PathProgressStep {
+  stepNumber: number;
+  title: string;
+  detail: string;
+  status: 'COMPLETED' | 'EXECUTING' | 'PENDING' | 'BLOCKED' | 'INACTIVE';
+  payload?: string;
+}
+
+const STATUS_DOT: Record<NodeExecStatus, { dot: string; label: string }> = {
+  COMPLETED: { dot: 'bg-emerald-500', label: 'Completed' },
+  EXECUTING: { dot: 'bg-blue-600', label: 'Executing' },
+  PENDING: { dot: 'bg-amber-500', label: 'Pending' },
+  BLOCKED: { dot: 'bg-red-600', label: 'Blocked / Alert' },
+  INACTIVE: { dot: 'bg-slate-400', label: 'Inactive' },
 };
 
 export const ArchitectureLivePage: React.FC = () => {
-  const {
-    disputes,
-    agents,
-    traces,
-    agentRuns,
-    mcpConnections,
-    rules,
-    settings,
-  } = useAppStore();
+  const { disputes, traces, agentRuns, rules, settings } = useAppStore();
 
-  const [mode, setMode] = useState<ExploreMode>('LIVE');
-  const [density, setDensity] = useState<ViewDensity>('DETAILED');
+  const [mode, setMode] = useState<ExploreMode>('SIMULATION');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoomPct, setZoomPct] = useState(100);
-  const [selectedNodeId, setSelectedNodeId] = useState<string>('phase2_critic_orch');
+  const [selectedNodeId, setSelectedNodeId] = useState<string>('orchestrator_agent');
 
   // Live Dispute Tracking state
   const [disputeSearch, setDisputeSearch] = useState('');
@@ -126,7 +93,7 @@ export const ArchitectureLivePage: React.FC = () => {
 
   const currentSimStep = activeScenario.steps[simStepIdx] ?? activeScenario.steps[0]!;
 
-  // Playback timer for Simulation Mode (read-only replay)
+  // Read-only playback timer for Simulation Mode
   useEffect(() => {
     if (mode !== 'SIMULATION' || !isPlaying) return;
     const intervalMs = Math.round(1600 / speedMultiplier);
@@ -158,46 +125,128 @@ export const ArchitectureLivePage: React.FC = () => {
     return map;
   }, [mode, activeDispute, agentRuns, traces, activeClocks, currentSimStep]);
 
-  const selectedNode: ArchNodeMeta =
-    ARCH_NODES.find((n) => n.id === selectedNodeId) ?? ARCH_NODES[0]!;
+  // Step-by-step path progress for the right panel
+  const pathProgressSteps = useMemo<PathProgressStep[]>(() => {
+    if (mode === 'SIMULATION') {
+      return activeScenario.steps.map((s, idx) => ({
+        stepNumber: s.stepNumber,
+        title: s.title,
+        detail: s.description,
+        payload: s.dataPayload,
+        status:
+          idx < simStepIdx ? 'COMPLETED' : idx === simStepIdx ? 'EXECUTING' : 'INACTIVE',
+      }));
+    }
 
-  const selectedNodeTelemetry = useMemo(() => {
-    const status = nodeStatuses[selectedNode.id] ?? 'INACTIVE';
-    const matchingRun = selectedNode.agentId
-      ? agentRuns.find((r) => r.agentId === selectedNode.agentId)
-      : undefined;
-    const matchingTrace = selectedNode.agentId
-      ? traces.find((t) => t.agentId === selectedNode.agentId)
-      : traces[0];
-    const matchingMcp =
-      selectedNode.id === 'mcp_vault'
-        ? mcpConnections.find((m) => m.id === 'mcp_vault')
-        : selectedNode.id === 'mcp_rbi_ledger'
-        ? mcpConnections.find((m) => m.id === 'mcp_rbi_ledger')
-        : selectedNode.id === 'mcp_network_rules'
-        ? mcpConnections.find((m) => m.id === 'mcp_network_rules')
-        : undefined;
-    const registryAgent = selectedNode.agentId
-      ? agents.find((a) => a.id === selectedNode.agentId)
-      : undefined;
+    if (!activeDispute) return [];
+    const st = activeDispute.state;
+    const stageOrder = [
+      'RAISED',
+      'CATEGORISED',
+      'PROVISIONAL_CREDIT_DECISION',
+      'EVIDENCE_GATHERING',
+      'READY_TO_FILE',
+      'QUEUED_FOR_DAILY_BATCH',
+      'FILED_WITH_NETWORK',
+      'REPRESENTMENT',
+      'PRE_ARBITRATION',
+      'RESOLVED_CREDITED',
+      'RESOLVED_DEBITED',
+      'CUSTOMER_LETTER_SENT',
+      'CLOSED',
+    ];
+    const rank = stageOrder.indexOf(st);
 
-    return {
-      status,
-      latestTimestamp:
-        matchingRun?.startedAt ??
-        matchingTrace?.timestamp ??
-        matchingMcp?.lastCheckedAt ??
-        activeDispute?.timeline[activeDispute.timeline.length - 1]?.timestamp ??
-        'Unavailable (no run yet)',
-      latencyMs:
-        matchingTrace?.latencyMs ?? matchingMcp?.latencyMs ?? undefined,
-      errorMsg:
-        (matchingTrace?.injectionBlocked ? 'Prompt injection blocked by Guardrail' : undefined) ??
-        (matchingRun?.status === 'FAILED' ? matchingRun.reasoningSummary : undefined),
-      registryAgent,
-      matchingMcp,
-    };
-  }, [selectedNode, nodeStatuses, agentRuns, traces, mcpConnections, agents, activeDispute]);
+    return [
+      {
+        stepNumber: 1,
+        title: 'Dispute Raised & Intake',
+        detail: `Channel: ${activeDispute.intakeChannel} • ${activeDispute.caseRef}`,
+        status: 'COMPLETED',
+      },
+      {
+        stepNumber: 2,
+        title: 'Orchestrator & Clarity Gate',
+        detail:
+          st === 'DEFLECTED_BY_MERCHANT_CLARITY'
+            ? 'Customer recognised merchant — deflected'
+            : activeDispute.clarityPacket
+            ? 'Clarity packet verified'
+            : 'Routed through Orchestrator Agent',
+        status:
+          st === 'DEFLECTED_BY_MERCHANT_CLARITY'
+            ? 'COMPLETED'
+            : st === 'RAISED'
+            ? 'EXECUTING'
+            : 'COMPLETED',
+      },
+      {
+        stepNumber: 3,
+        title: 'Critic & Reason Code',
+        detail:
+          activeDispute.reasonCode === 'PENDING'
+            ? 'Awaiting reason-code assignment'
+            : `${activeDispute.network} ${activeDispute.reasonCode} applied`,
+        status:
+          st === 'FRAUD_HANDOFF'
+            ? 'BLOCKED'
+            : rank >= 1
+            ? 'COMPLETED'
+            : st === 'RAISED'
+            ? 'PENDING'
+            : 'INACTIVE',
+      },
+      {
+        stepNumber: 4,
+        title: 'Temp Credit & Stage-4 Governance',
+        detail: `Temp Credit: ${activeDispute.provisionalCredit.status}`,
+        status:
+          st === 'PROVISIONAL_CREDIT_DECISION' || st === 'READY_TO_FILE'
+            ? 'EXECUTING'
+            : rank >= 3
+            ? 'COMPLETED'
+            : 'INACTIVE',
+      },
+      {
+        stepNumber: 5,
+        title: 'Daily Batch & Network Filing',
+        detail:
+          st === 'QUEUED_FOR_DAILY_BATCH'
+            ? 'Queued for 17:00 IST CSV export'
+            : rank >= 6
+            ? 'Filed with card network'
+            : 'Pending batch queue',
+        status:
+          st === 'QUEUED_FOR_DAILY_BATCH'
+            ? 'EXECUTING'
+            : rank >= 6
+            ? 'COMPLETED'
+            : 'INACTIVE',
+      },
+      {
+        stepNumber: 6,
+        title: 'Final Resolution & Locked Letter',
+        detail:
+          st === 'RESOLVED_CREDITED' || st === 'RESOLVED_DEBITED'
+            ? `Resolved (${st}) — Locked Letter pending`
+            : rank >= 11
+            ? 'Zod-validated Locked Customer Letter sent'
+            : 'Awaiting network outcome',
+        status:
+          st === 'RESOLVED_CREDITED' || st === 'RESOLVED_DEBITED'
+            ? 'EXECUTING'
+            : rank >= 11
+            ? 'COMPLETED'
+            : 'INACTIVE',
+      },
+      {
+        stepNumber: 7,
+        title: 'Dispute Closed',
+        detail: st === 'CLOSED' ? 'Closed & synced to Customer Portal' : 'Pending closure',
+        status: st === 'CLOSED' ? 'COMPLETED' : 'INACTIVE',
+      },
+    ];
+  }, [mode, activeScenario, simStepIdx, activeDispute]);
 
   const handleRunSimulation = () => {
     setMode('SIMULATION');
@@ -224,8 +273,8 @@ export const ArchitectureLivePage: React.FC = () => {
               Live Architecture &amp; Workflow Execution Explorer
             </h1>
             <p className="text-xs text-[#7A7596] mt-0.5">
-              9-layer interactive topology of Ridgeway Bank&apos;s actual agents, BankAIGateway, MCP
-              servers, services, state store, and governance gates.
+              Pictorial topology of Ridgeway Bank&apos;s Orchestrator Agent, specialized agents,
+              BankAIGateway, MCP servers, services, and governance gates.
             </p>
           </div>
 
@@ -252,28 +301,6 @@ export const ArchitectureLivePage: React.FC = () => {
                 }`}
               >
                 Workflow Simulation
-              </button>
-            </div>
-
-            {/* Overview vs Detailed */}
-            <div className="inline-flex rounded-xl border border-[#E4DFFC] bg-white p-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setDensity('OVERVIEW')}
-                className={`px-2.5 py-1 rounded-lg font-semibold ${
-                  density === 'OVERVIEW' ? 'bg-[#1E1B3A] text-white' : 'text-[#4B4766]'
-                }`}
-              >
-                Overview
-              </button>
-              <button
-                type="button"
-                onClick={() => setDensity('DETAILED')}
-                className={`px-2.5 py-1 rounded-lg font-semibold ${
-                  density === 'DETAILED' ? 'bg-[#1E1B3A] text-white' : 'text-[#4B4766]'
-                }`}
-              >
-                Detailed
               </button>
             </div>
 
@@ -483,20 +510,6 @@ export const ArchitectureLivePage: React.FC = () => {
                 </div>
               </div>
             </div>
-
-            {/* Active Step Banner */}
-            <div className="rounded-xl border border-[#DDD6FE] bg-white p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div>
-                <span className="font-bold text-[#6D28D9]">
-                  Step {currentSimStep.stepNumber}/{activeScenario.steps.length}:{' '}
-                  {currentSimStep.title}
-                </span>
-                <p className="text-[#4B4766] mt-0.5">{currentSimStep.description}</p>
-              </div>
-              <code className="px-2.5 py-1 rounded-lg bg-[#FAF9FF] border border-[#E4DFFC] text-[#1E1B3A] text-[11px] font-mono">
-                {currentSimStep.dataPayload}
-              </code>
-            </div>
           </div>
         )}
 
@@ -505,190 +518,113 @@ export const ArchitectureLivePage: React.FC = () => {
           {(['COMPLETED', 'EXECUTING', 'PENDING', 'BLOCKED', 'INACTIVE'] as const).map((st) => (
             <span key={st} className="inline-flex items-center gap-1.5">
               <span
-                className={`w-2.5 h-2.5 rounded-full ${STATUS_STYLE[st].dot} ${
+                className={`w-2.5 h-2.5 rounded-full ${STATUS_DOT[st].dot} ${
                   st === 'EXECUTING' ? 'animate-pulse' : ''
                 }`}
               />
-              {STATUS_STYLE[st].label}
+              {STATUS_DOT[st].label}
             </span>
           ))}
         </div>
       </div>
 
-      {/* Main Split: Pictorial Graphical Canvas + Contextual Side Inspector */}
+      {/* Main Split: Pictorial Graphical Canvas + Step-by-Step Path Progress */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <div className="xl:col-span-8">
           <ArchitectureGraphCanvas
-            density={density}
             zoomPct={zoomPct}
-            isSimPlaying={isPlaying}
-            mode={mode}
             nodeStatuses={nodeStatuses}
             selectedNodeId={selectedNodeId}
             onSelectNode={setSelectedNodeId}
           />
         </div>
 
-        {/* Contextual Side Inspector Panel */}
+        {/* Right Panel: Step-by-Step Path Progress */}
         <div className="xl:col-span-4 rounded-2xl border border-[#E4DFFC] bg-white p-5 space-y-4 shadow-xs xl:sticky xl:top-4">
-          <div className="flex items-start justify-between gap-2 border-b border-[#EFEAFF] pb-3">
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-[#7C3AED] flex items-center gap-1">
-                <Layers className="w-3.5 h-3.5" /> Component Inspector
-              </div>
-              <h2 className="text-base font-bold text-[#1E1B3A] mt-0.5">{selectedNode.title}</h2>
-              <div className="text-[11px] font-mono text-[#7A7596]">{selectedNode.shortRole}</div>
+          <div className="border-b border-[#EFEAFF] pb-3">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#7C3AED] flex items-center gap-1.5">
+              <Route className="w-3.5 h-3.5" />
+              {mode === 'SIMULATION' ? 'Execution Path Progress' : 'Live Dispute Path Progress'}
             </div>
-            <span
-              className={`px-2.5 py-1 rounded-full text-[10px] font-bold border shrink-0 ${
-                STATUS_STYLE[selectedNodeTelemetry.status].badge
-              }`}
-            >
-              {STATUS_STYLE[selectedNodeTelemetry.status].label}
-            </span>
+            <h2 className="text-base font-bold text-[#1E1B3A] mt-0.5">
+              {mode === 'SIMULATION'
+                ? activeScenario.label
+                : activeDispute
+                ? `${activeDispute.caseRef} — ${activeDispute.merchantName}`
+                : 'Select a Dispute'}
+            </h2>
+            <p className="text-xs text-[#7A7596] mt-0.5">
+              {mode === 'SIMULATION'
+                ? activeScenario.summary
+                : 'Real-time step-by-step progression from intake through closure.'}
+            </p>
           </div>
 
-          <p className="text-xs text-[#4B4766] leading-relaxed">{selectedNode.responsibility}</p>
-
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
-            <div className="rounded-xl bg-[#FAF9FF] border border-[#E4DFFC] p-2.5">
-              <span className="text-[#7A7596] block">Latest Timestamp</span>
-              <span className="font-mono font-semibold text-[#1E1B3A] break-all">
-                {selectedNodeTelemetry.latestTimestamp}
-              </span>
-            </div>
-            <div className="rounded-xl bg-[#FAF9FF] border border-[#E4DFFC] p-2.5">
-              <span className="text-[#7A7596] block">Latency</span>
-              <span className="font-mono font-semibold text-[#6D28D9]">
-                {selectedNodeTelemetry.latencyMs !== undefined
-                  ? `${selectedNodeTelemetry.latencyMs} ms`
-                  : mode === 'SIMULATION'
-                  ? 'Simulated'
-                  : 'Unavailable'}
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <div className="text-[11px] font-bold text-[#1E1B3A] mb-1 flex items-center gap-1">
-              <Cpu className="w-3.5 h-3.5 text-[#7C3AED]" /> Technologies
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {selectedNode.technologies.map((t) => (
-                <span
-                  key={t}
-                  className="px-2 py-0.5 rounded-full bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE] text-[10px] font-semibold"
+          <div className="space-y-2.5">
+            {pathProgressSteps.map((step) => {
+              const isDone = step.status === 'COMPLETED';
+              const isExec = step.status === 'EXECUTING';
+              const isBlocked = step.status === 'BLOCKED';
+              const isPending = step.status === 'PENDING';
+              return (
+                <div
+                  key={step.stepNumber}
+                  onClick={() => {
+                    if (mode === 'SIMULATION') {
+                      setIsPlaying(false);
+                      setSimStepIdx(step.stepNumber - 1);
+                    }
+                  }}
+                  role={mode === 'SIMULATION' ? 'button' : undefined}
+                  tabIndex={mode === 'SIMULATION' ? 0 : undefined}
+                  className={`rounded-xl border p-3 transition-all ${
+                    isExec
+                      ? 'border-blue-500 bg-blue-50/70 ring-2 ring-blue-500/20'
+                      : isDone
+                      ? 'border-emerald-200 bg-emerald-50/50'
+                      : isBlocked
+                      ? 'border-red-200 bg-red-50/60'
+                      : isPending
+                      ? 'border-amber-200 bg-amber-50/60'
+                      : 'border-[#E4DFFC] bg-[#FAF9FF]'
+                  } ${mode === 'SIMULATION' ? 'cursor-pointer hover:border-[#7C3AED]' : ''}`}
                 >
-                  {t}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
-            <div className="rounded-xl border border-[#E4DFFC] p-2.5">
-              <div className="font-bold text-[#1E1B3A] mb-1">Inputs</div>
-              <ul className="list-disc pl-4 space-y-0.5 text-[#4B4766]">
-                {selectedNode.inputs.map((i) => (
-                  <li key={i}>{i}</li>
-                ))}
-              </ul>
-            </div>
-            <div className="rounded-xl border border-[#E4DFFC] p-2.5">
-              <div className="font-bold text-[#1E1B3A] mb-1">Outputs</div>
-              <ul className="list-disc pl-4 space-y-0.5 text-[#4B4766]">
-                {selectedNode.outputs.map((o) => (
-                  <li key={o}>{o}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          {selectedNode.registeredTools && selectedNode.registeredTools.length > 0 && (
-            <div className="rounded-xl border border-[#DDD6FE] bg-[#F5F3FF]/50 p-3 space-y-1.5">
-              <div className="text-[11px] font-bold text-[#1E1B3A] flex items-center gap-1">
-                <Bot className="w-3.5 h-3.5 text-[#7C3AED]" /> Registered Tools
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {selectedNode.registeredTools.map((tool) => (
-                  <code
-                    key={tool}
-                    className="px-1.5 py-0.5 rounded bg-white border border-[#DDD6FE] text-[#6D28D9] text-[10px] font-mono"
-                  >
-                    {tool}
-                  </code>
-                ))}
-              </div>
-              {selectedNode.routingConditions && (
-                <div className="text-[11px] text-[#4B4766] pt-1">
-                  <strong>Routing:</strong> {selectedNode.routingConditions}
+                  <div className="flex items-start gap-2.5">
+                    <div className="mt-0.5 shrink-0">
+                      {isDone ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      ) : isExec ? (
+                        <Loader2 className="w-4 h-4 text-blue-600 animate-spin-fast" />
+                      ) : isPending ? (
+                        <Clock className="w-4 h-4 text-amber-600" />
+                      ) : (
+                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-slate-300 bg-white text-[10px] font-bold text-slate-500">
+                          {step.stepNumber}
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#1E1B3A]">
+                          {step.stepNumber}. {step.title}
+                        </span>
+                        {isExec && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-bold">
+                            ACTIVE
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[#4B4766] leading-snug">{step.detail}</p>
+                      {step.payload && (isExec || isDone) && (
+                        <code className="block px-2 py-1 rounded bg-white border border-[#E4DFFC] text-[10px] font-mono text-[#6D28D9]">
+                          {step.payload}
+                        </code>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
-
-          {selectedNode.mcpFlow && (
-            <div className="rounded-xl border border-[#DDD6FE] bg-[#FAF9FF] p-3 space-y-1.5">
-              <div className="text-[11px] font-bold text-[#1E1B3A] flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-[#7C3AED]" /> MCP Client ↔ Server Flow
-              </div>
-              <ol className="space-y-1 text-[11px] text-[#4B4766]">
-                {selectedNode.mcpFlow.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-            </div>
-          )}
-
-          {(selectedNode.apiOrMcp || selectedNode.dbInteractions) && (
-            <div className="rounded-xl border border-[#E4DFFC] p-3 space-y-1.5 text-[11px]">
-              <div className="font-bold text-[#1E1B3A] flex items-center gap-1">
-                <Database className="w-3.5 h-3.5 text-[#7C3AED]" /> API / MCP / Database Interactions
-              </div>
-              {selectedNode.apiOrMcp?.map((a) => (
-                <div key={a} className="font-mono text-[#6D28D9]">
-                  • {a}
-                </div>
-              ))}
-              {selectedNode.dbInteractions?.map((d) => (
-                <div key={d} className="text-[#4B4766]">
-                  • {d}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {selectedNodeTelemetry.errorMsg && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-2.5 text-[11px] text-red-800">
-              <strong>Latest Block / Error:</strong> {selectedNodeTelemetry.errorMsg}
-            </div>
-          )}
-
-          <div>
-            <div className="text-[11px] font-bold text-[#1E1B3A] mb-1">Connected Components</div>
-            <div className="flex flex-wrap gap-1.5">
-              {selectedNode.connectedTo.map((cid) => {
-                const target = ARCH_NODES.find((n) => n.id === cid);
-                if (!target) return null;
-                return (
-                  <button
-                    key={cid}
-                    type="button"
-                    onClick={() => setSelectedNodeId(cid)}
-                    className="px-2 py-1 rounded-lg bg-[#FAF9FF] hover:bg-[#F5F3FF] border border-[#DDD6FE] text-[10px] font-semibold text-[#6D28D9]"
-                  >
-                    → {target.title}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-2.5 text-[11px] text-emerald-900 flex items-start gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-            <span>
-              <strong>Security Boundary:</strong> {selectedNode.securityBoundary}
-            </span>
+              );
+            })}
           </div>
         </div>
       </div>
