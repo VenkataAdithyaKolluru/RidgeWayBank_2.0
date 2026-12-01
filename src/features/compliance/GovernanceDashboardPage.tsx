@@ -288,7 +288,7 @@ export const GovernanceDashboardPage: React.FC = () => {
                   scheduling.
                 </td>
                 <td className="py-2.5 px-3 font-mono text-[11px]">
-                  BRANCH_STAFF, DISPUTE_ANALYST, OPS_SUPERVISOR
+                  DISPUTE_OPERATOR
                 </td>
               </tr>
               <tr>
@@ -298,7 +298,7 @@ export const GovernanceDashboardPage: React.FC = () => {
                   Owns locked customer letter templates, enforces freeform AI chat ban, and audits
                   RBI T+10/T+90 compliance.
                 </td>
-                <td className="py-2.5 px-3 font-mono text-[11px]">COMPLIANCE_REVIEWER</td>
+                <td className="py-2.5 px-3 font-mono text-[11px]">OPS_GOVERNANCE_APPROVER</td>
               </tr>
               <tr>
                 <td className="py-2.5 px-3 font-semibold text-slate-900">Fraud Risk</td>
@@ -307,7 +307,7 @@ export const GovernanceDashboardPage: React.FC = () => {
                   Reviews <span className="font-mono">FRAUD_HANDOFF</span> cases, confirms card
                   compromise, and triages adversarial/blocked emails.
                 </td>
-                <td className="py-2.5 px-3 font-mono text-[11px]">FRAUD_RISK_ANALYST</td>
+                <td className="py-2.5 px-3 font-mono text-[11px]">OPS_GOVERNANCE_APPROVER</td>
               </tr>
               <tr>
                 <td className="py-2.5 px-3 font-semibold text-slate-900">Network Operations</td>
@@ -318,7 +318,7 @@ export const GovernanceDashboardPage: React.FC = () => {
                   Proposes filing-window and evidence-rule updates, creates versioned rules, and
                   assesses open-case impact.
                 </td>
-                <td className="py-2.5 px-3 font-mono text-[11px]">ADMINISTRATOR</td>
+                <td className="py-2.5 px-3 font-mono text-[11px]">PLATFORM_OWNER</td>
               </tr>
               <tr>
                 <td className="py-2.5 px-3 font-semibold text-slate-900">Human Approver</td>
@@ -328,7 +328,7 @@ export const GovernanceDashboardPage: React.FC = () => {
                   batch filings, and rule activations.
                 </td>
                 <td className="py-2.5 px-3 font-mono text-[11px]">
-                  OPS_SUPERVISOR, COMPLIANCE_REVIEWER
+                  OPS_GOVERNANCE_APPROVER
                 </td>
               </tr>
             </tbody>

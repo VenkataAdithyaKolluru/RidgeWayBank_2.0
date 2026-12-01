@@ -538,7 +538,7 @@ export function generateSeedData(seed = 20261129): SeedDataBundle {
                 toState: state,
                 actorId: 'usr_analyst_1',
                 actorName: 'Priya Nair',
-                actorRole: 'DISPUTE_ANALYST' as const,
+                actorRole: 'DISPUTE_OPERATOR' as const,
                 reason: `Progressed to ${state}`,
               },
             ]

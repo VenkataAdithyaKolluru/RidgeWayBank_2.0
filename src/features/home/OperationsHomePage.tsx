@@ -136,7 +136,7 @@ export const OperationsHomePage: React.FC = () => {
   }, [summary.rbiWatchlist, rbiFilter]);
 
   const canQueueBatch =
-    currentUser && ['DISPUTE_ANALYST', 'OPS_SUPERVISOR'].includes(currentUser.role);
+    currentUser && ['DISPUTE_OPERATOR', 'OPS_GOVERNANCE_APPROVER'].includes(currentUser.role);
 
   const handleQuickQueue = (e: React.MouseEvent, disputeId: string, caseRef: string) => {
     e.stopPropagation();
@@ -154,7 +154,7 @@ export const OperationsHomePage: React.FC = () => {
 
   const canOpenQueue =
     currentUser &&
-    ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'COMPLIANCE_REVIEWER'].includes(
+    ['DISPUTE_OPERATOR', 'OPS_GOVERNANCE_APPROVER'].includes(
       currentUser.role
     );
 
@@ -162,8 +162,6 @@ export const OperationsHomePage: React.FC = () => {
     setSelectedDisputeId(disputeId);
     if (canOpenQueue) {
       navigate('/queue');
-    } else if (currentUser?.role === 'FRAUD_RISK_ANALYST') {
-      navigate('/fraud');
     }
   };
 

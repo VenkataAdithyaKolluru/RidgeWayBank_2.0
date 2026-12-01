@@ -51,7 +51,7 @@ describe('disputeService Maker-Checker Enforcement', () => {
         dispute: BASE_DISPUTE,
         actorId: 'usr_sup_1',
         actorName: 'Vikram Rao',
-        actorRole: 'OPS_SUPERVISOR',
+        actorRole: 'OPS_GOVERNANCE_APPROVER',
         requiresSupervisor: true,
         nowIso: '2026-11-25T10:00:00Z',
       })
@@ -65,7 +65,7 @@ describe('disputeService Maker-Checker Enforcement', () => {
         toState: 'FILED_WITH_NETWORK',
         actorId: 'usr_exec_1',
         actorName: 'Ananya Verma',
-        actorRole: 'EXECUTIVE',
+        actorRole: 'PLATFORM_OWNER',
         reason: 'Unauthorized role attempt',
         nowIso: '2026-11-25T10:00:00Z',
       })
@@ -84,7 +84,7 @@ describe('disputeService Maker-Checker Enforcement', () => {
         toState: 'READY_TO_FILE',
         actorId: 'usr_sup_1',
         actorName: 'Vikram Rao',
-        actorRole: 'OPS_SUPERVISOR',
+        actorRole: 'OPS_GOVERNANCE_APPROVER',
         reason: 'Self-filing attempt',
         nowIso: '2026-11-25T10:00:00Z',
       })

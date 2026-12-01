@@ -54,7 +54,7 @@ const SHOWCASE_PILLARS = [
 export const SignInPage: React.FC = () => {
   const { signInAsRole } = useAppStore();
   const navigate = useNavigate();
-  const [selectedRole, setSelectedRole] = useState<Role>('DISPUTE_ANALYST');
+  const [selectedRole, setSelectedRole] = useState<Role>('DISPUTE_OPERATOR');
   const [showCredentials, setShowCredentials] = useState(false);
   const [activePillarId, setActivePillarId] = useState<string>('clarity');
 

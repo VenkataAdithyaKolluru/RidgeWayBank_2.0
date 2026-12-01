@@ -1,12 +1,8 @@
 export type Role =
   | 'CUSTOMER'
-  | 'BRANCH_STAFF'
-  | 'DISPUTE_ANALYST'
-  | 'OPS_SUPERVISOR'
-  | 'COMPLIANCE_REVIEWER'
-  | 'FRAUD_RISK_ANALYST'
-  | 'EXECUTIVE'
-  | 'ADMINISTRATOR';
+  | 'DISPUTE_OPERATOR'
+  | 'OPS_GOVERNANCE_APPROVER'
+  | 'PLATFORM_OWNER';
 
 export type DisputeState =
   | 'RAISED'

@@ -128,7 +128,7 @@ describe('Dual-Clock SLA & Deadline Rules', () => {
         toState: 'QUEUED_FOR_DAILY_BATCH',
         actorId: 'usr_1',
         actorName: 'Priya Nair',
-        actorRole: 'DISPUTE_ANALYST',
+        actorRole: 'DISPUTE_OPERATOR',
         reason: 'Attempt late queue',
         timestamp: '2026-11-01T10:00:00+05:30',
       })

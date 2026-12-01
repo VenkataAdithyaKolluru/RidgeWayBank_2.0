@@ -137,8 +137,8 @@ export const DisputesQueuePage: React.FC = () => {
   const [clarityText, setClarityText] = useState('');
 
   const filtered = useMemo(() => {
-    const isAnalyst = currentUser?.role === 'DISPUTE_ANALYST';
-    const isSupervisor = currentUser?.role === 'OPS_SUPERVISOR';
+    const isAnalyst = currentUser?.role === 'DISPUTE_OPERATOR';
+    const isSupervisor = currentUser?.role === 'OPS_GOVERNANCE_APPROVER';
     const analystStates = ['RAISED', 'CATEGORISED', 'EVIDENCE_GATHERING', 'AWAITING_CUSTOMER_INFO'];
     const supervisorStates = ['PROVISIONAL_CREDIT_DECISION', 'READY_TO_FILE'];
     const seenRefs = new Set<string>();
@@ -432,7 +432,7 @@ export const DisputesQueuePage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {(currentUser.role === 'DISPUTE_ANALYST'
+          {(currentUser.role === 'DISPUTE_OPERATOR'
             ? ([
                 ['ALL', 'Analyst Queue'],
                 ['REVIEW_QUEUE', `Review Queue (${reviewQueueIds.length})`],
@@ -482,7 +482,7 @@ export const DisputesQueuePage: React.FC = () => {
                   <span className="text-xs font-mono font-semibold text-blue-800">
                     {d.caseRef} • {d.network}
                   </span>
-                  {!['DISPUTE_ANALYST', 'OPS_SUPERVISOR'].includes(currentUser.role) && (
+                  {!['DISPUTE_OPERATOR', 'OPS_GOVERNANCE_APPROVER'].includes(currentUser.role) && (
                     <StatusBadge state={d.state} />
                   )}
                 </div>
@@ -586,7 +586,7 @@ export const DisputesQueuePage: React.FC = () => {
 
             <InlineAgentStatus run={latestRunFor('merchant_clarity_agent')} />
 
-            {currentUser.role === 'DISPUTE_ANALYST' ? (
+            {currentUser.role === 'DISPUTE_OPERATOR' ? (
               <AnalystSequentialPipeline
                 key={selected.id}
                 dispute={selected}
@@ -605,7 +605,7 @@ export const DisputesQueuePage: React.FC = () => {
                   );
                 }}
               />
-            ) : currentUser.role === 'OPS_SUPERVISOR' ? (
+            ) : currentUser.role === 'OPS_GOVERNANCE_APPROVER' ? (
               <SupervisorWorkbench
                 key={selected.id}
                 dispute={selected}

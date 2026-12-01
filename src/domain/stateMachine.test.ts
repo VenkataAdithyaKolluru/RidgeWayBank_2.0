@@ -55,7 +55,7 @@ describe('Dispute State Machine', () => {
       toState: 'PROVISIONAL_CREDIT_DECISION',
       actorId: 'usr_analyst',
       actorName: 'Priya Nair',
-      actorRole: 'DISPUTE_ANALYST',
+      actorRole: 'DISPUTE_OPERATOR',
       reason: 'Moving to PC decision prior to evidence gathering',
       timestamp: '2026-11-03T10:00:00Z',
     });
@@ -66,7 +66,7 @@ describe('Dispute State Machine', () => {
       toState: 'EVIDENCE_GATHERING',
       actorId: 'usr_analyst',
       actorName: 'Priya Nair',
-      actorRole: 'DISPUTE_ANALYST',
+      actorRole: 'DISPUTE_OPERATOR',
       reason: 'PC applied; gathering evidence',
       timestamp: '2026-11-03T10:05:00Z',
     });
@@ -96,7 +96,7 @@ describe('Dispute State Machine', () => {
         toState: 'READY_TO_FILE',
         actorId: 'usr_analyst',
         actorName: 'Priya Nair',
-        actorRole: 'DISPUTE_ANALYST',
+        actorRole: 'DISPUTE_OPERATOR',
         reason: 'Attempt ready to file',
         timestamp: '2026-11-03T11:00:00Z',
       })
@@ -119,7 +119,7 @@ describe('Dispute State Machine', () => {
       toState: 'RESOLVED_DEBITED',
       actorId: 'usr_sup',
       actorName: 'Vikram Rao',
-      actorRole: 'OPS_SUPERVISOR',
+      actorRole: 'OPS_GOVERNANCE_APPROVER',
       reason: 'Merchant representment upheld with valid 3DS proof',
       timestamp: '2026-11-20T12:00:00Z',
     });
@@ -139,7 +139,7 @@ describe('Dispute State Machine', () => {
         toState: 'FILED_WITH_NETWORK',
         actorId: 'usr_analyst',
         actorName: 'Priya Nair',
-        actorRole: 'DISPUTE_ANALYST',
+        actorRole: 'DISPUTE_OPERATOR',
         reason: 'Skip states',
         timestamp: '2026-11-03T10:00:00Z',
       })

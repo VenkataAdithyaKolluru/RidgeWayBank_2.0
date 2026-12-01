@@ -55,13 +55,9 @@ export interface DemoUser {
 
 export const DEMO_ACCOUNTS: DemoUser[] = [
   { id: 'cust_001', name: 'Aarav Mehta', email: 'aarav.mehta1@example.in', role: 'CUSTOMER', title: 'Cardholder (Mobile Portal)', customerId: 'cust_001' },
-  { id: 'usr_br_1', name: 'Karthik Iyer', email: 'karthik.iyer@ridgewaybank.in', role: 'BRANCH_STAFF', title: 'Branch Officer — Indiranagar' },
-  { id: 'usr_analyst_1', name: 'Priya Nair', email: 'priya.nair@ridgewaybank.in', role: 'DISPUTE_ANALYST', title: 'Senior Dispute Analyst' },
-  { id: 'usr_sup_1', name: 'Vikram Rao', email: 'vikram.rao@ridgewaybank.in', role: 'OPS_SUPERVISOR', title: 'Operations Supervisor' },
-  { id: 'usr_comp_1', name: 'Meera Krishnan', email: 'meera.krishnan@ridgewaybank.in', role: 'COMPLIANCE_REVIEWER', title: 'Conduct & Compliance Reviewer' },
-  { id: 'usr_fraud_1', name: 'Arjun Deshmukh', email: 'arjun.deshmukh@ridgewaybank.in', role: 'FRAUD_RISK_ANALYST', title: 'Fraud Risk Analyst' },
-  { id: 'usr_exec_1', name: 'Ananya Verma', email: 'ananya.verma@ridgewaybank.in', role: 'EXECUTIVE', title: 'Executive — Cards & P&L' },
-  { id: 'usr_admin_1', name: 'Suresh Menon', email: 'suresh.menon@ridgewaybank.in', role: 'ADMINISTRATOR', title: 'Platform Administrator' },
+  { id: 'usr_operator_1', name: 'Priya Nair', email: 'priya.nair@ridgewaybank.in', role: 'DISPUTE_OPERATOR', title: 'Dispute Operator (Maker — Intake & Queue)' },
+  { id: 'usr_approver_1', name: 'Vikram Rao', email: 'vikram.rao@ridgewaybank.in', role: 'OPS_GOVERNANCE_APPROVER', title: 'Ops & Governance Approver (Checker)' },
+  { id: 'usr_owner_1', name: 'Suresh Menon', email: 'suresh.menon@ridgewaybank.in', role: 'PLATFORM_OWNER', title: 'Platform Owner (Executive & Admin)' },
 ];
 
 interface AppState {
@@ -187,7 +183,7 @@ function applyDeadlineSweep(disputes: Dispute[], nowIso: string, rules: NetworkR
               toState: d.state,
               actorId: 'deadline_agent',
               actorName: 'Deadline & RBI Clock Agent',
-              actorRole: 'OPS_SUPERVISOR',
+              actorRole: 'OPS_GOVERNANCE_APPROVER',
               agentRunId: 'deadline_agent',
               reason: `Missed 17:00 IST network filing cut-off (${clocks.networkDeadlineDate}); write-off exposure ₹${d.amountInr.toLocaleString('en-IN')} recorded`,
               metadata: {
@@ -440,7 +436,7 @@ export const useAppStore = create<AppState>((set, get) => ({
                   toState: d.state,
                   actorId: 'merchant_clarity_agent',
                   actorName: 'Merchant Clarity Agent',
-                  actorRole: 'BRANCH_STAFF',
+                  actorRole: 'DISPUTE_OPERATOR',
                   agentRunId: packet.agentRunId,
                   reason: `Sent Merchant Clarity Verification Packet (${packet.brandName}) to customer`,
                 },

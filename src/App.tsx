@@ -44,10 +44,9 @@ export const App: React.FC = () => {
             element={
               <RoleGuard
                 allowedRoles={[
-                  'DISPUTE_ANALYST',
-                  'OPS_SUPERVISOR',
-                  'FRAUD_RISK_ANALYST',
-                  'ADMINISTRATOR',
+                  'DISPUTE_OPERATOR',
+                  'OPS_GOVERNANCE_APPROVER',
+                  'PLATFORM_OWNER',
                 ]}
               >
                 <OperationsHomePage />
@@ -57,7 +56,7 @@ export const App: React.FC = () => {
           <Route
             path="/clarity-agent"
             element={
-              <RoleGuard allowedRoles={['BRANCH_STAFF']}>
+              <RoleGuard allowedRoles={['DISPUTE_OPERATOR']}>
                 <ClarityAgentDashboardPage />
               </RoleGuard>
             }
@@ -73,7 +72,7 @@ export const App: React.FC = () => {
           <Route
             path="/intake"
             element={
-              <RoleGuard allowedRoles={['BRANCH_STAFF']}>
+              <RoleGuard allowedRoles={['DISPUTE_OPERATOR']}>
                 <StaffIntakePage />
               </RoleGuard>
             }
@@ -81,7 +80,7 @@ export const App: React.FC = () => {
           <Route
             path="/email-queue"
             element={
-              <RoleGuard allowedRoles={['BRANCH_STAFF']}>
+              <RoleGuard allowedRoles={['DISPUTE_OPERATOR']}>
                 <EmailQueuePage />
               </RoleGuard>
             }
@@ -91,9 +90,8 @@ export const App: React.FC = () => {
             element={
               <RoleGuard
                 allowedRoles={[
-                  'DISPUTE_ANALYST',
-                  'OPS_SUPERVISOR',
-                  'COMPLIANCE_REVIEWER',
+                  'DISPUTE_OPERATOR',
+                  'OPS_GOVERNANCE_APPROVER',
                 ]}
               >
                 <DisputesQueuePage />
@@ -103,7 +101,7 @@ export const App: React.FC = () => {
           <Route
             path="/batch"
             element={
-              <RoleGuard allowedRoles={['OPS_SUPERVISOR']}>
+              <RoleGuard allowedRoles={['OPS_GOVERNANCE_APPROVER']}>
                 <BatchExporterPage />
               </RoleGuard>
             }
@@ -111,7 +109,7 @@ export const App: React.FC = () => {
           <Route
             path="/governance"
             element={
-              <RoleGuard allowedRoles={['COMPLIANCE_REVIEWER']}>
+              <RoleGuard allowedRoles={['OPS_GOVERNANCE_APPROVER']}>
                 <GovernanceDashboardPage />
               </RoleGuard>
             }
@@ -119,7 +117,7 @@ export const App: React.FC = () => {
           <Route
             path="/compliance"
             element={
-              <RoleGuard allowedRoles={['COMPLIANCE_REVIEWER']}>
+              <RoleGuard allowedRoles={['OPS_GOVERNANCE_APPROVER']}>
                 <ComplianceTemplatesPage />
               </RoleGuard>
             }
@@ -127,7 +125,7 @@ export const App: React.FC = () => {
           <Route
             path="/fraud"
             element={
-              <RoleGuard allowedRoles={['FRAUD_RISK_ANALYST']}>
+              <RoleGuard allowedRoles={['OPS_GOVERNANCE_APPROVER']}>
                 <FraudHandoffPage />
               </RoleGuard>
             }
@@ -135,7 +133,7 @@ export const App: React.FC = () => {
           <Route
             path="/backtest"
             element={
-              <RoleGuard allowedRoles={['ADMINISTRATOR']}>
+              <RoleGuard allowedRoles={['PLATFORM_OWNER']}>
                 <BacktestPage />
               </RoleGuard>
             }
@@ -143,7 +141,7 @@ export const App: React.FC = () => {
           <Route
             path="/dashboard"
             element={
-              <RoleGuard allowedRoles={['EXECUTIVE']}>
+              <RoleGuard allowedRoles={['PLATFORM_OWNER']}>
                 <BusinessDashboardPage />
               </RoleGuard>
             }
@@ -151,7 +149,7 @@ export const App: React.FC = () => {
           <Route
             path="/architecture"
             element={
-              <RoleGuard allowedRoles={['EXECUTIVE', 'ADMINISTRATOR']}>
+              <RoleGuard allowedRoles={['PLATFORM_OWNER']}>
                 <ArchitectureLivePage />
               </RoleGuard>
             }
@@ -159,7 +157,7 @@ export const App: React.FC = () => {
           <Route
             path="/admin"
             element={
-              <RoleGuard allowedRoles={['ADMINISTRATOR']}>
+              <RoleGuard allowedRoles={['PLATFORM_OWNER']}>
                 <AdminPanelPage />
               </RoleGuard>
             }

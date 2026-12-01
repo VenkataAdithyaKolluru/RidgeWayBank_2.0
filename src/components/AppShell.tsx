@@ -35,38 +35,31 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: '/customer', label: 'Customer Portal', icon: <Smartphone className="w-4 h-4" />, roles: ['CUSTOMER'] },
-  { to: '/home', label: 'Operations Home', icon: <Home className="w-4 h-4" />, roles: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'FRAUD_RISK_ANALYST', 'ADMINISTRATOR'] },
-  { to: '/clarity-agent', label: 'Clarity Agent Hub', icon: <Shield className="w-4 h-4" />, roles: ['BRANCH_STAFF'] },
-  { to: '/intake', label: 'Manual Entry', icon: <Inbox className="w-4 h-4" />, roles: ['BRANCH_STAFF'] },
-  { to: '/email-queue', label: 'Auto-Intake', icon: <FileCheck className="w-4 h-4" />, roles: ['BRANCH_STAFF'] },
-  { to: '/queue', label: 'Disputes Queue', icon: <Inbox className="w-4 h-4" />, roles: ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'COMPLIANCE_REVIEWER'] },
-  { to: '/batch', label: 'Daily Batch Exporter', icon: <FileSpreadsheet className="w-4 h-4" />, roles: ['OPS_SUPERVISOR'] },
-  { to: '/governance', label: 'Governance Dashboard', icon: <Shield className="w-4 h-4" />, roles: ['COMPLIANCE_REVIEWER'] },
-  { to: '/compliance', label: 'Locked Templates', icon: <FileCheck className="w-4 h-4" />, roles: ['COMPLIANCE_REVIEWER'] },
-  { to: '/fraud', label: 'Fraud Handoff', icon: <ShieldAlert className="w-4 h-4" />, roles: ['FRAUD_RISK_ANALYST'] },
-  { to: '/backtest', label: 'Backtest (60 Cases)', icon: <FlaskConical className="w-4 h-4" />, roles: ['ADMINISTRATOR'] },
-  { to: '/dashboard', label: 'Business Dashboard', icon: <LayoutDashboard className="w-4 h-4" />, roles: ['EXECUTIVE'] },
-  { to: '/architecture', label: 'Live Architecture', icon: <Activity className="w-4 h-4" />, roles: ['EXECUTIVE', 'ADMINISTRATOR'] },
-  { to: '/admin', label: 'Admin Command', icon: <Sliders className="w-4 h-4" />, roles: ['ADMINISTRATOR'] },
+  { to: '/home', label: 'Operations Home', icon: <Home className="w-4 h-4" />, roles: ['DISPUTE_OPERATOR', 'OPS_GOVERNANCE_APPROVER', 'PLATFORM_OWNER'] },
+  { to: '/clarity-agent', label: 'Clarity Agent Hub', icon: <Shield className="w-4 h-4" />, roles: ['DISPUTE_OPERATOR'] },
+  { to: '/intake', label: 'Manual Entry', icon: <Inbox className="w-4 h-4" />, roles: ['DISPUTE_OPERATOR'] },
+  { to: '/email-queue', label: 'Auto-Intake', icon: <FileCheck className="w-4 h-4" />, roles: ['DISPUTE_OPERATOR'] },
+  { to: '/queue', label: 'Disputes Queue', icon: <Inbox className="w-4 h-4" />, roles: ['DISPUTE_OPERATOR', 'OPS_GOVERNANCE_APPROVER'] },
+  { to: '/batch', label: 'Daily Batch Exporter', icon: <FileSpreadsheet className="w-4 h-4" />, roles: ['OPS_GOVERNANCE_APPROVER'] },
+  { to: '/governance', label: 'Governance Dashboard', icon: <Shield className="w-4 h-4" />, roles: ['OPS_GOVERNANCE_APPROVER'] },
+  { to: '/compliance', label: 'Locked Templates', icon: <FileCheck className="w-4 h-4" />, roles: ['OPS_GOVERNANCE_APPROVER'] },
+  { to: '/fraud', label: 'Fraud Handoff', icon: <ShieldAlert className="w-4 h-4" />, roles: ['OPS_GOVERNANCE_APPROVER'] },
+  { to: '/dashboard', label: 'Business Dashboard', icon: <LayoutDashboard className="w-4 h-4" />, roles: ['PLATFORM_OWNER'] },
+  { to: '/architecture', label: 'Live Architecture', icon: <Activity className="w-4 h-4" />, roles: ['PLATFORM_OWNER'] },
+  { to: '/backtest', label: 'Backtest (60 Cases)', icon: <FlaskConical className="w-4 h-4" />, roles: ['PLATFORM_OWNER'] },
+  { to: '/admin', label: 'Admin Command', icon: <Sliders className="w-4 h-4" />, roles: ['PLATFORM_OWNER'] },
 ];
 
 export const defaultRouteForRole = (role: Role): string => {
   switch (role) {
     case 'CUSTOMER':
       return '/customer';
-    case 'BRANCH_STAFF':
-      return '/clarity-agent';
-    case 'DISPUTE_ANALYST':
-    case 'OPS_SUPERVISOR':
+    case 'DISPUTE_OPERATOR':
       return '/home';
-    case 'COMPLIANCE_REVIEWER':
-      return '/governance';
-    case 'FRAUD_RISK_ANALYST':
-      return '/fraud';
-    case 'EXECUTIVE':
+    case 'OPS_GOVERNANCE_APPROVER':
+      return '/home';
+    case 'PLATFORM_OWNER':
       return '/dashboard';
-    case 'ADMINISTRATOR':
-      return '/admin';
   }
 };
 
@@ -105,8 +98,8 @@ export const AppShell: React.FC = () => {
   };
 
   const isCustomer = currentUser.role === 'CUSTOMER';
-  const showClockControls = ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'COMPLIANCE_REVIEWER', 'FRAUD_RISK_ANALYST', 'ADMINISTRATOR'].includes(currentUser.role);
-  const showInfraTelemetry = ['DISPUTE_ANALYST', 'OPS_SUPERVISOR', 'ADMINISTRATOR'].includes(currentUser.role);
+  const showClockControls = ['DISPUTE_OPERATOR', 'OPS_GOVERNANCE_APPROVER', 'PLATFORM_OWNER'].includes(currentUser.role);
+  const showInfraTelemetry = ['DISPUTE_OPERATOR', 'OPS_GOVERNANCE_APPROVER', 'PLATFORM_OWNER'].includes(currentUser.role);
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#f6f8fa] dark:bg-[#0d1117] text-[#1f2328] dark:text-[#e6edf3] flex flex-col lg:flex-row">
