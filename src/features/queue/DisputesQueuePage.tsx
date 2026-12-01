@@ -601,7 +601,15 @@ export const DisputesQueuePage: React.FC = () => {
                   setSelectedDisputeId(nextItem?.id ?? null);
                   showMsg(
                     'OK',
-                    `Confirmed & forwarded ${selected.caseRef} to Operations Supervisor.`
+                    `Confirmed & forwarded ${selected.caseRef} to Ops Governance Approver.`
+                  );
+                }}
+                onAutoSentToBatch={(id) => {
+                  const nextItem = filtered.find((d) => d.id !== id);
+                  setSelectedDisputeId(nextItem?.id ?? null);
+                  showMsg(
+                    'OK',
+                    `Critic Orchestrator auto-routed ${selected.caseRef} (All >90%, <₹40,000) directly to Batch Queue.`
                   );
                 }}
               />

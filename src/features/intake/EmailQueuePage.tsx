@@ -65,6 +65,7 @@ export const EmailQueuePage: React.FC = () => {
   const [stagedItems, setStagedItems] = useState<StagedIntakeItem[]>([]);
   const [selectedId, setSelectedId] = useState<string>('');
   const [runningPipeline, setRunningPipeline] = useState(false);
+  const [liveAgentStep, setLiveAgentStep] = useState<string>('Idle');
   const [notice, setNotice] = useState<string | null>(null);
 
   // Editable fields for 1-by-1 Low-Confidence Review
@@ -76,12 +77,14 @@ export const EmailQueuePage: React.FC = () => {
   const runAutoIntakePipeline = async () => {
     if (runningPipeline) return;
     setRunningPipeline(true);
+    setLiveAgentStep('Critic Orchestrator starting Intake & Risk Checking Agents...');
     try {
       const intakeAgent = agents.find((a) => a.id === 'intake_agent')!;
       const next: StagedIntakeItem[] = [];
 
       // 1. Incoming Emails (UNPROCESSED)
       for (const em of emailQueue.filter((e) => e.status === 'UNPROCESSED')) {
+        setLiveAgentStep(`Intake + Risk + Critic analyzing email: "${em.subject}"...`);
         const run = await agentRunner.runAgent({
           agent: intakeAgent,
           rawText: `Subject: ${em.subject}\nBody: ${em.body}`,
@@ -236,9 +239,28 @@ export const EmailQueuePage: React.FC = () => {
         }
       }
 
-      setStagedItems(next);
-      const firstInTab = next.find((x) => x.bucket === activeQueue);
+      // Automatically send all Critic > 90% items directly into Dispute Queue (no 1-click needed)
+      let autoSentCount = 0;
+      const finalized: StagedIntakeItem[] = next.map((item) => {
+        if (item.bucket === 'AUTO_RAISED' && item.criticConfidence > 0.9) {
+          commitItem(item);
+          autoSentCount += 1;
+          return { ...item, approved: true };
+        }
+        return item;
+      });
+
+      setStagedItems(finalized);
+      const firstInTab = finalized.find((x) => x.bucket === activeQueue);
       if (firstInTab) setSelectedId(firstInTab.id);
+      if (autoSentCount > 0) {
+        setNotice(
+          `Critic Orchestrator automatically routed ${autoSentCount} high-confidence (>90%) dispute(s) directly into the Dispute Queue.`
+        );
+      }
+      setLiveAgentStep(
+        `Critic Orchestrator complete: ${autoSentCount} auto-routed (>90%) • ${finalized.filter((i) => i.bucket === 'NEEDS_REVIEW').length} awaiting review`
+      );
     } finally {
       setRunningPipeline(false);
     }
@@ -250,7 +272,7 @@ export const EmailQueuePage: React.FC = () => {
   }, []);
 
   const autoRaisedList = useMemo(
-    () => stagedItems.filter((i) => i.bucket === 'AUTO_RAISED' && !i.approved),
+    () => stagedItems.filter((i) => i.bucket === 'AUTO_RAISED'),
     [stagedItems]
   );
   const needsReviewList = useMemo(
@@ -357,16 +379,6 @@ export const EmailQueuePage: React.FC = () => {
     setStagedItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, approved: true } : x)));
   };
 
-  const handleApproveAllAutoRaised = () => {
-    const count = autoRaisedList.length;
-    for (const item of autoRaisedList) {
-      commitItem(item);
-    }
-    setNotice(
-      `1-Click Approved all ${count} High-Confidence (>=90% Critic) disputes and forwarded to Analyst Queue.`
-    );
-  };
-
   const handleApproveSingleReview = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) return;
@@ -441,20 +453,12 @@ export const EmailQueuePage: React.FC = () => {
             </span>
           </div>
           <p className="text-[11px] text-slate-600 mt-1">
-            Auto-filled &amp; Critic-verified. Ready for 1-click bulk approval.
+            Auto-filled &amp; Critic-verified (&gt;90%). Automatically routed to Dispute Queue.
           </p>
-          {autoRaisedList.length > 0 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleApproveAllAutoRaised();
-              }}
-              className="mt-3 w-full py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
-            >
-              1-Click Approve All ({autoRaisedList.length})
-            </button>
-          )}
+          <div className="mt-2.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold inline-flex items-center gap-1">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            {runningPipeline ? liveAgentStep : 'Auto-Sent to Dispute Queue by Critic'}
+          </div>
         </div>
 
         <div

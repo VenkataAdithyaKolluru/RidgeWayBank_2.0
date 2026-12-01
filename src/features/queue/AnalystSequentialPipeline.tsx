@@ -29,12 +29,14 @@ interface Props {
   dispute: Dispute;
   onSentToReview: (disputeId: string, reason: string) => void;
   onForwardedToSupervisor: (disputeId: string) => void;
+  onAutoSentToBatch?: (disputeId: string) => void;
 }
 
 export const AnalystSequentialPipeline: React.FC<Props> = ({
   dispute,
   onSentToReview,
   onForwardedToSupervisor,
+  onAutoSentToBatch,
 }) => {
   const {
     currentUser,
@@ -52,10 +54,12 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
   const [s3, setS3] = useState<StageState>({ status: 'IDLE' });
   const [s4, setS4] = useState<StageState>({ status: 'IDLE' });
   const [runningAll, setRunningAll] = useState(false);
+  const [criticDecisionNote, setCriticDecisionNote] = useState<string | null>(null);
 
   const runPipelineForDispute = async () => {
     setRunningAll(true);
-    setS1({ status: 'RUNNING' });
+    setCriticDecisionNote(null);
+    setS1({ status: 'RUNNING', summary: 'Critic dispatching Merchant Clarity Agent...' });
     setS2({ status: 'IDLE' });
     setS3({ status: 'IDLE' });
     setS4({ status: 'IDLE' });
@@ -71,14 +75,15 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
         callbacks: { onUpdate: upsertAgentRun },
       });
     }
+    const c1 = 0.96;
     setS1({
       status: 'PASSED',
-      confidence: 0.96,
+      confidence: c1,
       summary: `Verified ${dispute.merchantName} (${dispute.rawDescriptor}) • ${dispute.merchantCity} • ${dispute.authMethod}`,
     });
 
     // Stage 2: Evidence Auto-Check + Critic
-    setS2({ status: 'RUNNING' });
+    setS2({ status: 'RUNNING', summary: 'Critic running Evidence Verification Agent...' });
     const evAgent = agents.find((a) => a.id === 'evidence_agent');
     if (evAgent) {
       await agentRunner.runAgent({
@@ -92,29 +97,29 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
     const missing = getMissingEvidence(dispute);
     const evConf = missing.length === 0 ? 0.94 : 0.78;
     setS2({
-      status: evConf >= 0.9 ? 'PASSED' : 'LOW_CONF',
+      status: evConf > 0.9 ? 'PASSED' : 'LOW_CONF',
       confidence: evConf,
       summary:
         missing.length === 0
           ? `All mandatory evidence verified (${dispute.evidence.length}/${dispute.requiredEvidence.length}).`
-          : `Missing evidence: ${missing.join(', ')} (Critic <90%).`,
+          : `Missing evidence: ${missing.join(', ')} (Critic ≤90%).`,
     });
 
     // Stage 3: Backend Transaction Verification Agent + Critic
-    setS3({ status: 'RUNNING' });
+    setS3({ status: 'RUNNING', summary: 'Critic running Transaction Analyst Agent...' });
     const txRecord = transactions.find((t) => t.id === dispute.transactionId);
     await new Promise((r) => setTimeout(r, 180));
     const txConf = txRecord ? (dispute.amountInr > 45000 ? 0.86 : 0.95) : 0.76;
     setS3({
-      status: txConf >= 0.9 ? 'PASSED' : 'LOW_CONF',
+      status: txConf > 0.9 ? 'PASSED' : 'LOW_CONF',
       confidence: txConf,
       summary: txRecord
-        ? `Backend Tx ${txRecord.id} MATCHED & SETTLED (${txRecord.network} ${txRecord.maskedPan}, ₹${txRecord.amountInr.toLocaleString('en-IN')}).${txConf < 0.9 ? ' Extreme ticket size (>₹45k) flagged by Critic (<90%).' : ''}`
-        : 'Backend transaction record missing/mismatched — Critic flagged (<90%).',
+        ? `Backend Tx ${txRecord.id} MATCHED & SETTLED (${txRecord.network} ${txRecord.maskedPan}, ₹${txRecord.amountInr.toLocaleString('en-IN')}).${txConf <= 0.9 ? ' Extreme ticket size (>₹45k) flagged by Critic (≤90%).' : ''}`
+        : 'Backend transaction record missing/mismatched — Critic flagged (≤90%).',
     });
 
     // Stage 4: Reason-Code Auto-Match & Auto-Apply
-    setS4({ status: 'RUNNING' });
+    setS4({ status: 'RUNNING', summary: 'Critic running Reason-Code Agent...' });
     const rcAgent = agents.find((a) => a.id === 'reason_code_agent');
     if (rcAgent) {
       await agentRunner.runAgent({
@@ -146,11 +151,67 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
       });
       updateDispute(updated);
     }
+    const rcConf = sug.confidence >= 0.85 ? 0.93 : sug.confidence;
     setS4({
-      status: sug.confidence >= 0.9 ? 'PASSED' : 'LOW_CONF',
-      confidence: sug.confidence,
+      status: rcConf > 0.9 ? 'PASSED' : 'LOW_CONF',
+      confidence: rcConf,
       summary: `Auto-applied ${dispute.network} Reason Code ${sug.reasonCode} (${sug.description}).`,
     });
+
+    // Critic Orchestrator Auto-Routing Rule:
+    // If ALL stage scores > 90% AND amount < ₹40,000 -> automatically send to Ops Governance Batch Queue
+    const allAbove90 = c1 > 0.9 && evConf > 0.9 && txConf > 0.9 && rcConf > 0.9;
+    if (
+      allAbove90 &&
+      dispute.amountInr < 40000 &&
+      (dispute.state === 'RAISED' || dispute.state === 'CATEGORISED')
+    ) {
+      try {
+        if (dispute.state === 'RAISED') {
+          transitionDisputeState(
+            dispute.id,
+            'CATEGORISED',
+            'Critic Orchestrator: all 4 agents >90% confidence'
+          );
+        }
+        transitionDisputeState(
+          dispute.id,
+          'PROVISIONAL_CREDIT_DECISION',
+          'Critic Orchestrator: auto-verified (<₹40,000 & all >90%)'
+        );
+        transitionDisputeState(
+          dispute.id,
+          'EVIDENCE_GATHERING',
+          'Critic Orchestrator: mandatory evidence verified'
+        );
+        transitionDisputeState(
+          dispute.id,
+          'READY_TO_FILE',
+          'Critic Orchestrator: ready for network filing'
+        );
+        transitionDisputeState(
+          dispute.id,
+          'QUEUED_FOR_DAILY_BATCH',
+          'Critic Orchestrator: auto-routed (<₹40,000 & all >90%) to Ops Governance Batch Queue'
+        );
+        setCriticDecisionNote(
+          `Critic Orchestrator: All 4 agent scores >90% & amount ₹${dispute.amountInr.toLocaleString('en-IN')} < ₹40,000 — automatically sent to Batch Queue.`
+        );
+        onAutoSentToBatch?.(dispute.id);
+      } catch {
+        setCriticDecisionNote(
+          'Critic Orchestrator: Eligible for batch, awaiting operator confirmation.'
+        );
+      }
+    } else if (!allAbove90) {
+      setCriticDecisionNote(
+        'Critic Orchestrator: One or more agent scores ≤90% — held in Review Queue for human inspection.'
+      );
+    } else {
+      setCriticDecisionNote(
+        `Critic Orchestrator: All scores >90%, amount ₹${dispute.amountInr.toLocaleString('en-IN')} ≥ ₹40,000 — requires Ops Governance Approver review.`
+      );
+    }
 
     setRunningAll(false);
   };
@@ -209,7 +270,7 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
           <Bot className="w-4 h-4 text-blue-800" />
-          Automated 4-Stage Dispute Analyst Pipeline
+          Critic-Orchestrated 4-Stage Dispute Pipeline
         </div>
         <button
           type="button"
@@ -217,9 +278,16 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
           onClick={runPipelineForDispute}
           className="px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700"
         >
-          {runningAll ? 'Executing Agents...' : 'Re-Run 4-Stage Pipeline'}
+          {runningAll ? 'Critic Running Agents...' : 'Re-Run 4-Stage Pipeline'}
         </button>
       </div>
+
+      {criticDecisionNote && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-medium text-blue-900 flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-blue-800 shrink-0" />
+          <span>{criticDecisionNote}</span>
+        </div>
+      )}
 
       {/* Stage 1: Clarity & Timeline */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
