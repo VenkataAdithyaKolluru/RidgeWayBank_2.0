@@ -267,42 +267,9 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
     transitionDisputeState(
       dispute.id,
       'PROVISIONAL_CREDIT_DECISION',
-      'Forwarded by Dispute Analyst to Operations Supervisor after 4-stage pipeline'
+      'Forwarded by Dispute Operator to Ops Governance Approver after 4-stage pipeline'
     );
     onForwardedToSupervisor(dispute.id);
-  };
-
-  const handleApproveToBatch = () => {
-    if (dispute.state === 'RAISED') {
-      transitionDisputeState(
-        dispute.id,
-        'CATEGORISED',
-        'Operator approved agent-packaged case'
-      );
-    }
-    if (dispute.state === 'RAISED' || dispute.state === 'CATEGORISED') {
-      transitionDisputeState(
-        dispute.id,
-        'PROVISIONAL_CREDIT_DECISION',
-        'Operator approved gated reason code after agent verification'
-      );
-    }
-    transitionDisputeState(
-      dispute.id,
-      'EVIDENCE_GATHERING',
-      'Mandatory evidence verified by Evidence Agent'
-    );
-    transitionDisputeState(
-      dispute.id,
-      'READY_TO_FILE',
-      'Ready for network filing'
-    );
-    transitionDisputeState(
-      dispute.id,
-      'QUEUED_FOR_DAILY_BATCH',
-      'Approved by Operator after 4-stage Critic verification & sent to Daily Batch Exporter'
-    );
-    onAutoSentToBatch?.(dispute.id);
   };
 
   return (
@@ -521,26 +488,22 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
         })()}
 
         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-          {routingDecision === 'APPROVAL_REQUIRED_REASON_CODE' && (
+          {routingDecision === 'AUTO_BATCH' ? (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+              Automatically sent to Daily Batch Exporter
+            </span>
+          ) : (
             <button
               type="button"
               disabled={runningAll}
-              onClick={handleApproveToBatch}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold"
+              onClick={handleForward}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-white text-xs font-semibold"
             >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              Approve &amp; Send to Daily Batch Exporter
+              Confirm Categorisation &amp; Forward to Ops Governance Approver
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}
-          <button
-            type="button"
-            disabled={runningAll}
-            onClick={handleForward}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-white text-xs font-semibold"
-          >
-            Confirm Categorisation &amp; Forward to Operations Supervisor
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
         </div>
       </div>
     </div>
