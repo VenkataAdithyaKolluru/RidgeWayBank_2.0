@@ -30,6 +30,9 @@ export const OperationsHomePage: React.FC = () => {
   const {
     currentUser,
     disputes,
+    emailQueue,
+    agents,
+    mcpConnections,
     rules,
     settings,
     setSelectedDisputeId,
@@ -170,12 +173,23 @@ export const OperationsHomePage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-            Operations Overview &amp; SLA Command Home
+          <h1 className="text-xl font-bold text-[#1E1B3A] tracking-tight">
+            {currentUser?.role === 'DISPUTE_OPERATOR'
+              ? 'Dispute Operator — Operations Home'
+              : currentUser?.role === 'OPS_GOVERNANCE_APPROVER'
+              ? 'Ops Governance Approver — Command Home'
+              : currentUser?.role === 'PLATFORM_OWNER'
+              ? 'Platform Owner — Operations & SLA Home'
+              : 'Customer — Disputes Home'}
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Remaining open disputes, urgent 17:00 IST network cut-offs, RBI statutory timelines, and
-            live case activity.
+          <p className="text-xs text-[#7A7596]">
+            {currentUser?.role === 'DISPUTE_OPERATOR'
+              ? 'Monitor Auto-Intake, Clarity Agent Hub, and ≤90% Critic Review Queue cases.'
+              : currentUser?.role === 'OPS_GOVERNANCE_APPROVER'
+              ? 'Approve Stage-4 disputes, export Daily 17:00 IST Batches, and review Fraud Handoffs.'
+              : currentUser?.role === 'PLATFORM_OWNER'
+              ? 'Portfolio SLA health, RBI cut-offs, and platform-wide agent operations.'
+              : 'Track your active disputes and open Clarity AI Assistant.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -242,6 +256,130 @@ export const OperationsHomePage: React.FC = () => {
           >
             Dismiss
           </button>
+        </div>
+      )}
+
+      {/* Role-Specific Command Strip (Tailored for all 4 roles) */}
+      {currentUser && (
+        <div className="rounded-2xl border border-[#DDD6FE] bg-[#F5F3FF]/70 p-4 flex flex-wrap items-center justify-between gap-3">
+          {currentUser.role === 'DISPUTE_OPERATOR' && (
+            <>
+              <div className="flex flex-wrap gap-4 text-xs text-[#4B4766] tabular-nums">
+                <span>
+                  <strong className="text-[#1E1B3A]">
+                    {disputes.filter((d) => ['RAISED', 'CATEGORISED', 'EVIDENCE_GATHERING'].includes(d.state)).length}
+                  </strong>{' '}
+                  Operator Queue
+                </span>
+                <span>
+                  <strong className="text-[#1E1B3A]">
+                    {disputes.filter((d) => d.clarityPacket?.customerDecision === 'PENDING').length}
+                  </strong>{' '}
+                  Clarity Pending
+                </span>
+                <span>
+                  <strong className="text-[#1E1B3A]">
+                    {emailQueue.filter((e) => e.status === 'UNPROCESSED').length}
+                  </strong>{' '}
+                  Incoming Emails
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => navigate('/email-queue')} className="px-3 py-1.5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold">
+                  Auto-Intake
+                </button>
+                <button type="button" onClick={() => navigate('/queue')} className="px-3 py-1.5 rounded-full bg-white border border-[#DDD6FE] text-[#6D28D9] text-xs font-semibold">
+                  Disputes Queue
+                </button>
+                <button type="button" onClick={() => navigate('/clarity-agent')} className="px-3 py-1.5 rounded-full bg-white border border-[#DDD6FE] text-[#6D28D9] text-xs font-semibold">
+                  Clarity Hub
+                </button>
+              </div>
+            </>
+          )}
+
+          {currentUser.role === 'OPS_GOVERNANCE_APPROVER' && (
+            <>
+              <div className="flex flex-wrap gap-4 text-xs text-[#4B4766] tabular-nums">
+                <span>
+                  <strong className="text-[#1E1B3A]">
+                    {disputes.filter((d) => ['PROVISIONAL_CREDIT_DECISION', 'READY_TO_FILE'].includes(d.state)).length}
+                  </strong>{' '}
+                  Stage-4 Approval Queue
+                </span>
+                <span>
+                  <strong className="text-[#1E1B3A]">
+                    {disputes.filter((d) => d.state === 'QUEUED_FOR_DAILY_BATCH').length}
+                  </strong>{' '}
+                  Queued for Daily Batch
+                </span>
+                <span>
+                  <strong className="text-red-700">
+                    {disputes.filter((d) => d.state === 'FRAUD_HANDOFF').length}
+                  </strong>{' '}
+                  Fraud Handoffs
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => navigate('/queue')} className="px-3 py-1.5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold">
+                  Approval Queue
+                </button>
+                <button type="button" onClick={() => navigate('/batch')} className="px-3 py-1.5 rounded-full bg-white border border-[#DDD6FE] text-[#6D28D9] text-xs font-semibold">
+                  Daily Batch Exporter
+                </button>
+                <button type="button" onClick={() => navigate('/fraud')} className="px-3 py-1.5 rounded-full bg-white border border-[#DDD6FE] text-[#6D28D9] text-xs font-semibold">
+                  Fraud Handoff
+                </button>
+              </div>
+            </>
+          )}
+
+          {currentUser.role === 'PLATFORM_OWNER' && (
+            <>
+              <div className="flex flex-wrap gap-4 text-xs text-[#4B4766] tabular-nums">
+                <span>
+                  <strong className="text-[#1E1B3A]">
+                    {agents.filter((a) => a.enabled).length}/{agents.length}
+                  </strong>{' '}
+                  Active Agents
+                </span>
+                <span>
+                  <strong className="text-[#1E1B3A]">
+                    {mcpConnections.filter((m) => m.status === 'CONNECTED').length}/{mcpConnections.length}
+                  </strong>{' '}
+                  MCP Connected
+                </span>
+                <span>
+                  <strong className="text-[#1E1B3A]">{disputes.length}</strong> Cohort Disputes
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => navigate('/dashboard')} className="px-3 py-1.5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold">
+                  Business Dashboard
+                </button>
+                <button type="button" onClick={() => navigate('/architecture')} className="px-3 py-1.5 rounded-full bg-white border border-[#DDD6FE] text-[#6D28D9] text-xs font-semibold">
+                  Live Architecture
+                </button>
+                <button type="button" onClick={() => navigate('/admin')} className="px-3 py-1.5 rounded-full bg-white border border-[#DDD6FE] text-[#6D28D9] text-xs font-semibold">
+                  Admin Command
+                </button>
+              </div>
+            </>
+          )}
+
+          {currentUser.role === 'CUSTOMER' && (
+            <>
+              <div className="text-xs text-[#4B4766]">
+                <strong className="text-[#1E1B3A]">
+                  {disputes.filter((d) => d.customerId === (currentUser.customerId ?? 'cust_001')).length}
+                </strong>{' '}
+                disputes on your account. Use Clarity AI Assistant to raise or track a dispute.
+              </div>
+              <button type="button" onClick={() => navigate('/customer')} className="px-3.5 py-1.5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold">
+                Open Customer Portal
+              </button>
+            </>
+          )}
         </div>
       )}
 

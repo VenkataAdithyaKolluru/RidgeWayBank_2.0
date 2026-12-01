@@ -63,8 +63,6 @@ export function hasPermission(role: Role, action: PermissionAction): boolean {
   return ROLE_PERMISSIONS[role].includes(action);
 }
 
-export const HIGH_VALUE_THRESHOLD_INR = 5000;
-
 export interface ProvisionalCreditApprovalCheck {
   requiresSupervisor: boolean;
   reasons: string[];
@@ -75,17 +73,14 @@ export function evaluateProvisionalCreditTier(
   isRbiWatchlistOrBreach: boolean
 ): ProvisionalCreditApprovalCheck {
   const reasons: string[] = [];
-  if (dispute.amountInr >= HIGH_VALUE_THRESHOLD_INR) {
-    reasons.push(`Amount ₹${dispute.amountInr.toLocaleString('en-IN')} >= ₹5,000 threshold`);
-  }
   if (dispute.aiRecommendation?.status === 'EDITED') {
-    reasons.push('Manual reason-code override requires Supervisor approval');
+    reasons.push('Manual reason-code override requires Ops Governance approval');
   }
   if ((dispute.aiRecommendation?.confidence ?? 1) < 0.78) {
-    reasons.push('Low agent confidence (< 78%) requires Supervisor approval');
+    reasons.push('Low agent confidence (< 78%) requires Ops Governance approval');
   }
   if (isRbiWatchlistOrBreach || dispute.rbiCompensationFlag) {
-    reasons.push('RBI breach/watchlist case requires Supervisor approval');
+    reasons.push('RBI breach/watchlist case requires Ops Governance approval');
   }
 
   return {

@@ -19,7 +19,7 @@ import {
   X,
   Home,
 } from 'lucide-react';
-import { DEMO_ACCOUNTS, useAppStore } from '../state/useAppStore';
+import { useAppStore } from '../state/useAppStore';
 import { ThemeToggleButton } from '../state/useTheme';
 import { cardPlatformRateLimiter } from '../services/rateLimiter';
 import { cardPlatformService } from '../services/cardPlatform';
@@ -66,7 +66,6 @@ export const defaultRouteForRole = (role: Role): string => {
 export const AppShell: React.FC = () => {
   const {
     currentUser,
-    signInAsRole,
     signOut,
     settings,
     advanceClockHours,
@@ -89,12 +88,6 @@ export const AppShell: React.FC = () => {
     setTelemetry(cardPlatformRateLimiter.getTelemetry());
     setBurstNote(`25 req/s burst: ${res.liveCount} live, ${res.cacheFallbackCount} warehouse cache`);
     setTimeout(() => setBurstNote(null), 5000);
-  };
-
-  const handleRoleSwitch = (role: Role) => {
-    signInAsRole(role);
-    navigate(defaultRouteForRole(role));
-    setMobileMenuOpen(false);
   };
 
   const isCustomer = currentUser.role === 'CUSTOMER';
@@ -197,23 +190,15 @@ export const AppShell: React.FC = () => {
               <Menu className="w-4 h-4" />
             </button>
 
-            <label className="flex items-center gap-2 text-xs">
-              <span className="text-[#7A7596] dark:text-[#A199C2] font-semibold hidden sm:inline">
-                Role:
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF9FF] dark:bg-[#110E22] border border-[#E4DFFC] dark:border-[#3C336B] px-3.5 py-1.5 text-xs">
+              <span className="w-2 h-2 rounded-full bg-[#7C3AED]" />
+              <span className="font-bold text-[#6D28D9] dark:text-[#C4B5FD]">
+                {currentUser.role.replace(/_/g, ' ')}
               </span>
-              <select
-                aria-label="Switch Active Role"
-                value={currentUser.role}
-                onChange={(e) => handleRoleSwitch(e.target.value as Role)}
-                className="rounded-full bg-[#FAF9FF] dark:bg-[#110E22] border border-[#E4DFFC] dark:border-[#3C336B] px-3.5 py-1.5 text-xs font-semibold text-[#1E1B3A] dark:text-[#F5F3FF] focus:outline-none focus:border-[#7C3AED]"
-              >
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <option key={acc.role} value={acc.role}>
-                    {acc.role.replace(/_/g, ' ')} — {acc.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <span className="text-[#7A7596] dark:text-[#A199C2] hidden sm:inline">
+                — {currentUser.name}
+              </span>
+            </div>
           </div>
 
           {/* Telemetry & Controls */}

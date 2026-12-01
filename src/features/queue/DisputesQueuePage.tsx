@@ -805,7 +805,7 @@ export const DisputesQueuePage: React.FC = () => {
                   >
                     {pcTier.requiresSupervisor
                       ? 'Requires Ops Supervisor (Maker-Checker)'
-                      : 'Low Value (< ₹5,000) • 1 Analyst Confirmation'}
+                      : 'Standard Tier • Eligible for Operator Confirmation'}
                   </span>
                 </div>
                 {pcTier.reasons.length > 0 && (

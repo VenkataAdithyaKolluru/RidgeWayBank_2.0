@@ -254,8 +254,12 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
   const badgeFor = (st: StageState) => {
     if (st.status === 'RUNNING')
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[11px] font-semibold">
-          <Loader2 className="w-3 h-3 animate-spin-fast" /> Running...
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE] text-[11px] font-semibold">
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#7C3AED] opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#7C3AED]" />
+          </span>
+          <Loader2 className="w-3 h-3 animate-spin-fast text-[#7C3AED]" /> Live Running...
         </span>
       );
     if (st.status === 'PASSED')

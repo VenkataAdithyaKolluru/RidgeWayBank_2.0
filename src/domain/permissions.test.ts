@@ -25,18 +25,18 @@ describe('Permissions & Maker-Checker Matrix', () => {
     expect(hasPermission('OPS_GOVERNANCE_APPROVER', 'VIEW_BUSINESS_DASHBOARD')).toBe(false);
   });
 
-  it('requires Supervisor for >= ₹5,000, overrides, or RBI breaches', () => {
-    const low = evaluateProvisionalCreditTier(
-      { amountInr: 3500, rbiCompensationFlag: false },
+  it('requires Ops Governance approval for overrides, low confidence, or RBI breaches', () => {
+    const standard = evaluateProvisionalCreditTier(
+      { amountInr: 12000, rbiCompensationFlag: false },
       false
     );
-    expect(low.requiresSupervisor).toBe(false);
+    expect(standard.requiresSupervisor).toBe(false);
 
-    const high = evaluateProvisionalCreditTier(
-      { amountInr: 5000, rbiCompensationFlag: false },
-      false
+    const rbiWatchlist = evaluateProvisionalCreditTier(
+      { amountInr: 12000, rbiCompensationFlag: true },
+      true
     );
-    expect(high.requiresSupervisor).toBe(true);
+    expect(rbiWatchlist.requiresSupervisor).toBe(true);
   });
 
   it('blocks self-approval via maker-checker rule', () => {

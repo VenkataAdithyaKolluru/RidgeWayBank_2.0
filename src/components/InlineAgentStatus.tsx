@@ -10,10 +10,26 @@ export const InlineAgentStatus: React.FC<{ run: AgentRun | undefined }> = ({ run
   if (run.status === 'RUNNING') {
     const activeStep = run.steps.find((s) => s.status === 'RUNNING') ?? run.steps[0];
     return (
-      <div className="flex items-center gap-2 text-[11px] text-blue-800 bg-blue-50/70 border border-blue-200 rounded-md px-2.5 py-1.5">
-        <Loader2 className="w-3 h-3 animate-spin-fast shrink-0" />
-        <span className="font-medium">{run.agentName}:</span>
-        <span className="text-blue-700">{activeStep?.label ?? 'Running…'}</span>
+      <div className="relative overflow-hidden rounded-xl border border-[#C4B5FD] bg-[#F5F3FF] px-3 py-2 text-[11px] text-[#4C1D95] shadow-xs">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#7C3AED] opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#7C3AED]" />
+            </span>
+            <Loader2 className="w-3.5 h-3.5 animate-spin-fast text-[#7C3AED] shrink-0" />
+            <span className="font-bold text-[#1E1B3A]">{run.agentName}:</span>
+            <span className="truncate text-[#6D28D9] font-medium">
+              {activeStep?.label ?? 'Running live…'}
+            </span>
+          </div>
+          <span className="px-1.5 py-0.5 rounded-full bg-[#7C3AED] text-white text-[9px] font-bold tracking-wide shrink-0">
+            LIVE
+          </span>
+        </div>
+        <div className="mt-1.5 h-1 w-full rounded-full bg-[#DDD6FE] overflow-hidden">
+          <div className="h-full w-2/5 rounded-full bg-gradient-to-r from-[#7C3AED] via-[#8B5CF6] to-[#6D28D9] animate-agent-shimmer" />
+        </div>
       </div>
     );
   }

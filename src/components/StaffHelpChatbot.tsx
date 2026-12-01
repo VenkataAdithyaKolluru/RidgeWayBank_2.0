@@ -1,7 +1,27 @@
 import React, { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bot, X, Send, Sparkles, ArrowRight, HelpCircle } from 'lucide-react';
+import { X, Send, Sparkles, ArrowRight } from 'lucide-react';
 import { useAppStore } from '../state/useAppStore';
+
+const CopilotLogo: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#copilotGrad)" />
+    <path
+      d="M8.5 11.5C8.5 9.84 9.84 8.5 11.5 8.5H12.5C14.16 8.5 15.5 9.84 15.5 11.5V13C15.5 14.66 14.16 16 12.5 16H11.5C9.84 16 8.5 14.66 8.5 13V11.5Z"
+      stroke="white"
+      strokeWidth="1.6"
+    />
+    <circle cx="10.7" cy="12.2" r="0.9" fill="white" />
+    <circle cx="13.3" cy="12.2" r="0.9" fill="white" />
+    <path d="M12 5.5V7.5M18 6.5L16.8 7.7M6 6.5L7.2 7.7" stroke="white" strokeWidth="1.5" strokeLinecap="round" />
+    <defs>
+      <linearGradient id="copilotGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#7C3AED" />
+        <stop offset="1" stopColor="#5B21B6" />
+      </linearGradient>
+    </defs>
+  </svg>
+);
 
 interface ChatMsg {
   id: string;
@@ -36,7 +56,7 @@ const ROUTE_GUIDANCE: Record<string, { title: string; summary: string; nextRoute
   '/queue': {
     title: 'Structured Disputes Queue',
     summary:
-      'Follow the sequential banking pipeline: 1. Clarity & Intake -> 2. Reason Code & Critic (>=90% Approve / <90% Manual Check) -> 3. Provisional Credit (<₹5,000 Analyst / >=₹5,000 Ops Supervisor Maker-Checker) -> 4. Evidence & Customer Reply -> 5. Forward to Ops Supervisor / Batch.',
+      'Follow the Critic-orchestrated pipeline: 1. Clarity & Intake -> 2. Evidence & Backend Tx Check -> 3. Reason Code & Critic (>90% auto-batch eligible -> Daily Batch Exporter; gated reason codes -> Stage-4 Ops Governance Approver; <=90% -> Dispute Operator Review Queue).',
     nextRoute: '/batch',
     nextLabel: 'Open Daily Batch Exporter',
   },
@@ -154,7 +174,7 @@ export const StaffHelpChatbot: React.FC = () => {
       return {
         id: `m_${Date.now()}`,
         sender: 'AGENT',
-        text: 'Maker-Checker & Escalation: Disputes < ₹5,000 with >= 78% confidence can be confirmed by a Dispute Analyst. Cases >= ₹5,000, manual overrides, low confidence, or RBI watchlist cases must be forwarded to Ops Supervisor (and preparedByUserId !== approvedByUserId is enforced).',
+        text: 'Maker-Checker & Governance Approval: Auto-batch eligible disputes with >90% Critic score go straight to Daily Batch Exporter. Gated reason codes (>90%), manual overrides, low confidence, or RBI watchlist cases go to Stage-4 Ops Governance Approver (and preparedByUserId !== approvedByUserId is enforced).',
       };
     }
     if (lower.includes('stuck') || lower.includes('next') || lower.includes('what should i do') || lower.includes('how')) {
@@ -170,7 +190,7 @@ export const StaffHelpChatbot: React.FC = () => {
       return {
         id: `m_${Date.now()}`,
         sender: 'AGENT',
-        text: 'Fraud & Guardrail Handling: Fraud Risk Analysts inspect FRAUD_HANDOFF cases and Guardrail-blocked emails on /fraud, where they can Confirm Fraud & Escalate or Clear & Return to Dispute Queue.',
+        text: 'Fraud & Guardrail Handling: Fraud Risk inspects FRAUD_HANDOFF cases and Guardrail-blocked emails on /fraud, using the Fraud Trade-Off Agent to Prepare Fraud Handoff or Clear & Return to Dispute Queue.',
       };
     }
     if (lower.includes('admin') || lower.includes('health') || lower.includes('backtest') || lower.includes('model')) {
@@ -204,20 +224,25 @@ export const StaffHelpChatbot: React.FC = () => {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-blue-800 hover:bg-blue-900 text-white text-xs font-semibold shadow-lg transition-all"
+          className="inline-flex items-center gap-2 pl-2.5 pr-4 py-2 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#6D28D9] hover:from-[#6D28D9] hover:to-[#5B21B6] text-white text-xs font-semibold shadow-lg shadow-[#7C3AED]/30 transition-all"
           title="Open Staff Help Copilot"
         >
-          <HelpCircle className="w-4 h-4" />
-          Staff Help Copilot
+          <CopilotLogo className="w-6 h-6" />
+          <span>Staff Help Copilot</span>
         </button>
       ) : (
-        <div className="w-80 sm:w-96 rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[480px]">
-          <div className="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Bot className="w-4 h-4 text-blue-300" />
+        <div className="w-80 sm:w-96 rounded-2xl border border-[#E4DFFC] bg-white shadow-2xl overflow-hidden flex flex-col max-h-[480px]">
+          <div className="bg-gradient-to-r from-[#1E1B3A] to-[#2E2656] text-white px-4 py-3 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <CopilotLogo className="w-7 h-7 shrink-0" />
               <div>
-                <div className="text-xs font-bold">Staff Process Help Agent</div>
-                <div className="text-[10px] text-slate-300">
+                <div className="text-xs font-bold flex items-center gap-1.5">
+                  Staff Help Copilot
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#7C3AED]/40 text-[#DDD6FE] text-[9px] font-semibold">
+                    AI
+                  </span>
+                </div>
+                <div className="text-[10px] text-[#C4B5FD]">
                   {currentUser.role.replace(/_/g, ' ')} • {routeInfo.title}
                 </div>
               </div>
