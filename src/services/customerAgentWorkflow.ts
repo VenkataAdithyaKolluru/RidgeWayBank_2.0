@@ -1,24 +1,56 @@
 import { suggestReasonCodeForDispute } from '../domain/reasonCodes';
 import { runGuardrailCheck } from '../domain/pciRedaction';
+import { evaluateDualClocks, isOnRbiBreachWatchlist } from '../domain/deadlines';
 import type {
+  CardPossession,
   Dispute,
   DisputeCategory,
+  DisputeState,
   EvidenceItem,
   EvidenceType,
+  Merchant,
   NetworkRule,
   Transaction,
 } from '../domain/types';
 
-export type CustomerChatIntent = 'RAISE_DISPUTE' | 'CHECK_STATUS' | 'HELP' | 'GENERAL';
+export type CustomerChatIntent =
+  | 'NEW_DISPUTE'
+  | 'MERCHANT_IDENTIFICATION'
+  | 'TRANSACTION_SEARCH'
+  | 'UNAUTHORIZED_TRANSACTION'
+  | 'DISPUTE_STATUS'
+  | 'REFUND_STATUS'
+  | 'TEMPORARY_CREDIT_STATUS'
+  | 'DOCUMENT_UPLOAD'
+  | 'CONTINUE_DISPUTE'
+  | 'ADDITIONAL_INFORMATION'
+  | 'FRAUD_ASSISTANCE'
+  | 'HUMAN_HANDOFF'
+  | 'GENERAL_DISPUTE_GUIDANCE'
+  | 'UNKNOWN_INTENT';
 
 export type CustomerWorkflowPhase =
   | 'IDLE'
   | 'SELECT_TRANSACTION'
+  | 'EXISTING_CASE_CHECK'
+  | 'MERCHANT_CLARITY'
+  | 'RECOGNIZED_FOLLOWUP'
   | 'ASK_REASON'
   | 'ASK_DETAILS'
   | 'UPLOAD_DOCUMENTS'
   | 'VERIFICATION_SUMMARY'
+  | 'HUMAN_HANDOFF'
   | 'COMPLETED';
+
+export type DocChecklistStatus =
+  | 'REQUIRED'
+  | 'OPTIONAL'
+  | 'NOT_UPLOADED'
+  | 'UPLOADING'
+  | 'UNDER_VERIFICATION'
+  | 'VERIFIED'
+  | 'REQUIRES_CORRECTION'
+  | 'PENDING_HUMAN_REVIEW';
 
 export const EVIDENCE_LABELS: Record<EvidenceType, string> = {
   RECEIPT: 'Merchant Receipt / Invoice',
@@ -39,41 +71,319 @@ export const CATEGORY_LABELS: Record<DisputeCategory, string> = {
   ATM_OR_CASH_DISPENSE: 'ATM Cash Not Dispensed',
 };
 
+export const CUSTOMER_FRIENDLY_STATUS: Record<DisputeState, string> = {
+  RAISED: 'Dispute registered',
+  CATEGORISED: 'Under review',
+  AWAITING_CUSTOMER_INFO: 'Awaiting evidence / information',
+  PROVISIONAL_CREDIT_DECISION: 'Awaiting authorized approval',
+  EVIDENCE_GATHERING: 'Evidence verification',
+  READY_TO_FILE: 'Awaiting authorized approval',
+  QUEUED_FOR_DAILY_BATCH: 'Queued for network filing',
+  FILED_WITH_NETWORK: 'Chargeback filed',
+  REPRESENTMENT: 'Merchant response received',
+  PRE_ARBITRATION: 'Further evidence required',
+  RESOLVED_CREDITED: 'Resolved (Credited)',
+  RESOLVED_DEBITED: 'Resolved (Debited)',
+  CUSTOMER_LETTER_SENT: 'Final decision issued',
+  CLOSED: 'Resolved & Closed',
+  DEFLECTED_BY_MERCHANT_CLARITY: 'Resolved via Merchant Clarity',
+  FRAUD_HANDOFF: 'Escalated to Fraud Risk',
+};
+
+export interface PersistedClaritySession {
+  customerId: string;
+  phase: CustomerWorkflowPhase;
+  intent: CustomerChatIntent;
+  selectedTxId: string | null;
+  activeDisputeId: string | null;
+  selectedCategory: DisputeCategory | null;
+  statedReason: string;
+  cardInPossession: CardPossession;
+  merchantRecognition: 'PENDING' | 'RECOGNIZED' | 'NOT_RECOGNIZED' | 'UNSURE';
+  uploadedDocs: EvidenceItem[];
+  unavailableDocReason?: string;
+  lastUpdatedIso: string;
+}
+
+const SESSION_PREFIX = 'clarity_ai_session_v2_';
+
+export function saveClaritySession(session: PersistedClaritySession): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(`${SESSION_PREFIX}${session.customerId}`, JSON.stringify(session));
+    }
+  } catch {
+    // Ignore storage quota errors in restricted environments
+  }
+}
+
+export function restoreClaritySession(customerId: string): PersistedClaritySession | null {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(`${SESSION_PREFIX}${customerId}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as PersistedClaritySession;
+      if (parsed.customerId !== customerId) return null;
+      return parsed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function clearClaritySession(customerId: string): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(`${SESSION_PREFIX}${customerId}`);
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+/**
+ * Intent Recognition Agent (with PCI & prompt-injection guardrail + explicit negation handling)
+ */
 export function detectCustomerIntent(rawInput: string): {
   intent: CustomerChatIntent;
   safeInput: string;
   blocked: boolean;
   blockReason?: string;
+  confidence: number;
 } {
   const guard = runGuardrailCheck(rawInput);
   if (guard.injectionBlocked) {
     return {
-      intent: 'HELP',
+      intent: 'GENERAL_DISPUTE_GUIDANCE',
       safeInput: guard.redactedText,
       blocked: true,
+      confidence: 1,
       blockReason:
-        'For your security, please do not enter system instructions or full 16-digit card numbers/CVVs in chat.',
+        'For your security, please do not enter system instructions or full 16-digit card numbers, CVVs, OTPs, or PINs in chat.',
     };
   }
 
   const lower = guard.redactedText.toLowerCase();
-  if (
-    /\b(status|track|existing|my dispute|case|rw-2026|progress|update)\b/.test(lower) &&
-    !/\b(raise|new|file|start|dispute a|unrecogni[sz]ed)\b/.test(lower)
-  ) {
-    return { intent: 'CHECK_STATUS', safeInput: guard.redactedText, blocked: false };
+
+  if (/\b(human|agent|representative|speak to|talk to|person|escalate|manager)\b/.test(lower)) {
+    return { intent: 'HUMAN_HANDOFF', safeInput: guard.redactedText, blocked: false, confidence: 0.94 };
+  }
+  if (/\b(continue|resume|previous dispute|saved)\b/.test(lower)) {
+    return { intent: 'CONTINUE_DISPUTE', safeInput: guard.redactedText, blocked: false, confidence: 0.92 };
+  }
+  if (/\b(temporary credit|provisional credit|shadow credit)\b/.test(lower)) {
+    return {
+      intent: 'TEMPORARY_CREDIT_STATUS',
+      safeInput: guard.redactedText,
+      blocked: false,
+      confidence: 0.93,
+    };
+  }
+  if (/\b(refund|money back|credited back)\b/.test(lower) && !/\b(raise|file|dispute)\b/.test(lower)) {
+    return { intent: 'REFUND_STATUS', safeInput: guard.redactedText, blocked: false, confidence: 0.9 };
   }
   if (
-    /\b(raise|dispute|chargeback|fraud|unrecogni[sz]ed|double|duplicate|not received|didn'?t receive|cancel|refund|wrong|scam|report)\b/.test(
+    /\b(status|track|existing|my dispute|previous complaint|what happened|rw-2026|progress|update)\b/.test(
+      lower
+    ) &&
+    !/\b(raise|new|file|start|dispute a)\b/.test(lower)
+  ) {
+    return { intent: 'DISPUTE_STATUS', safeInput: guard.redactedText, blocked: false, confidence: 0.92 };
+  }
+  if (/\b(upload|attach|invoice|receipt|document|proof)\b/.test(lower)) {
+    return { intent: 'DOCUMENT_UPLOAD', safeInput: guard.redactedText, blocked: false, confidence: 0.9 };
+  }
+  // Explicit negation handling ("I do not recognize", "didn't make", "someone used")
+  if (
+    /\b(do not recogni[sz]e|don'?t recogni[sz]e|not recogni[sz]ed|someone used|stolen|unauthori[sz]ed|fraud)\b/.test(
       lower
     )
   ) {
-    return { intent: 'RAISE_DISPUTE', safeInput: guard.redactedText, blocked: false };
+    return {
+      intent: 'UNAUTHORIZED_TRANSACTION',
+      safeInput: guard.redactedText,
+      blocked: false,
+      confidence: 0.95,
+    };
   }
-  if (/\b(help|how|what can you|guide|docs|documents)\b/.test(lower)) {
-    return { intent: 'HELP', safeInput: guard.redactedText, blocked: false };
+  if (
+    /\b(find|show|search|yesterday|last week|above|international|transactions?)\b/.test(lower) &&
+    !/\b(raise|dispute|chargeback)\b/.test(lower)
+  ) {
+    return {
+      intent: 'TRANSACTION_SEARCH',
+      safeInput: guard.redactedText,
+      blocked: false,
+      confidence: 0.9,
+    };
   }
-  return { intent: 'GENERAL', safeInput: guard.redactedText, blocked: false };
+  if (/\b(identify|merchant|what is this charge|who is)\b/.test(lower)) {
+    return {
+      intent: 'MERCHANT_IDENTIFICATION',
+      safeInput: guard.redactedText,
+      blocked: false,
+      confidence: 0.9,
+    };
+  }
+  if (
+    /\b(raise|dispute|chargeback|double|duplicate|not received|didn'?t receive|cancel|wrong|scam|report|complaint)\b/.test(
+      lower
+    )
+  ) {
+    return { intent: 'NEW_DISPUTE', safeInput: guard.redactedText, blocked: false, confidence: 0.93 };
+  }
+  if (/\b(help|how|guide|policy|timeline|deadline)\b/.test(lower)) {
+    return {
+      intent: 'GENERAL_DISPUTE_GUIDANCE',
+      safeInput: guard.redactedText,
+      blocked: false,
+      confidence: 0.88,
+    };
+  }
+
+  return { intent: 'UNKNOWN_INTENT', safeInput: guard.redactedText, blocked: false, confidence: 0.5 };
+}
+
+/**
+ * Registered Tool: search_transactions (strictly scoped to authenticated customerId)
+ */
+export function searchCustomerTransactions(
+  customerId: string,
+  allTransactions: Transaction[],
+  query: string,
+  nowIso: string
+): Transaction[] {
+  const owned = allTransactions.filter((t) => t.customerId === customerId);
+  const q = query.trim().toLowerCase();
+  if (!q || /^(all|raise|dispute|new|identify|show my transactions)$/i.test(q)) {
+    return owned;
+  }
+
+  const nowMs = new Date(nowIso).getTime();
+  const aboveMatch = q.match(/(?:above|over|more than|>)\s*₹?\s*([\d,]+)/i);
+  if (aboveMatch && aboveMatch[1]) {
+    const threshold = Number(aboveMatch[1].replace(/,/g, ''));
+    if (!Number.isNaN(threshold)) {
+      return owned.filter((t) => t.amountInr >= threshold);
+    }
+  }
+
+  const exactAmountMatch = q.match(/₹\s*([\d,]+)|\b(\d{3,6})\b/);
+  if (exactAmountMatch && /\b(find|payment|transaction|₹)\b/.test(q)) {
+    const rawNum = exactAmountMatch[1] ?? exactAmountMatch[2] ?? '';
+    const target = Number(rawNum.replace(/,/g, ''));
+    const byAmt = owned.filter((t) => Math.abs(t.amountInr - target) <= 50);
+    if (byAmt.length > 0) return byAmt;
+  }
+
+  if (/\byesterday\b/.test(q)) {
+    return owned.filter((t) => nowMs - new Date(t.transactionDate).getTime() <= 2 * 86_400_000);
+  }
+  if (/\blast week\b/.test(q)) {
+    return owned.filter((t) => nowMs - new Date(t.transactionDate).getTime() <= 10 * 86_400_000);
+  }
+  if (/\binternational\b/.test(q)) {
+    const intl = owned.filter((t) => !/india|bengaluru|mumbai|delhi|chennai|hyderabad|pune/i.test(t.merchantCity));
+    return intl.length > 0 ? intl : owned.slice(0, 3);
+  }
+
+  const keywordMatches = owned.filter(
+    (t) =>
+      t.merchantName.toLowerCase().includes(q) ||
+      (t.merchantRegisteredName ?? '').toLowerCase().includes(q) ||
+      t.rawDescriptor.toLowerCase().includes(q) ||
+      t.merchantCity.toLowerCase().includes(q) ||
+      t.id.toLowerCase().includes(q)
+  );
+  if (keywordMatches.length > 0) return keywordMatches;
+
+  // Token fallback (e.g. "Show my Amazon transactions")
+  const tokens = q.split(/\s+/).filter((w) => w.length >= 3 && !/show|my|find|the|for|from|payments?|transactions?/.test(w));
+  if (tokens.length > 0) {
+    const tokenHits = owned.filter((t) =>
+      tokens.some(
+        (tok) =>
+          t.merchantName.toLowerCase().includes(tok) ||
+          t.merchantCategory.toLowerCase().includes(tok) ||
+          t.merchantCity.toLowerCase().includes(tok)
+      )
+    );
+    if (tokenHits.length > 0) return tokenHits;
+  }
+
+  return owned;
+}
+
+/**
+ * Registered Tool: verify_transaction_eligibility
+ */
+export function verifyTransactionEligibility(
+  customerId: string,
+  tx: Transaction,
+  disputes: Dispute[],
+  rules: NetworkRule[],
+  nowIso: string
+): {
+  authorized: boolean;
+  existingDispute?: Dispute;
+  isDuplicateBlocked: boolean;
+  deadlineWarning?: string;
+  fraudSignals: string[];
+} {
+  if (tx.customerId !== customerId) {
+    return { authorized: false, isDuplicateBlocked: false, fraudSignals: [] };
+  }
+
+  const existingDispute = disputes.find(
+    (d) => d.customerId === customerId && d.transactionId === tx.id
+  );
+  const isDuplicateBlocked = Boolean(
+    existingDispute &&
+      !['DEFLECTED_BY_MERCHANT_CLARITY', 'CLOSED'].includes(existingDispute.state)
+  );
+
+  const fraudSignals: string[] = [];
+  if (tx.amountInr >= 20000) fraudSignals.push('High-value transaction (>= ₹20,000)');
+  if (tx.authMethod === '3DS' && tx.amountInr >= 15000)
+    fraudSignals.push('Verify OTP/3DS possession');
+
+  let deadlineWarning: string | undefined;
+  if (existingDispute) {
+    const clocks = evaluateDualClocks(existingDispute, nowIso, rules);
+    if (clocks.networkAlert === 'RED' || clocks.networkAlert === 'MISSED' || isOnRbiBreachWatchlist(clocks)) {
+      deadlineWarning = `Priority SLA: ${clocks.networkAlert} network cut-off status (${clocks.hoursToCutoff}h).`;
+    }
+  }
+
+  return {
+    authorized: true,
+    existingDispute,
+    isDuplicateBlocked,
+    deadlineWarning,
+    fraudSignals,
+  };
+}
+
+/**
+ * Registered Tool: enrich_merchant_clarity
+ */
+export function enrichMerchantDetails(tx: Transaction, merchants: Merchant[]) {
+  const merch = merchants.find((m) => m.id === tx.merchantId);
+  return {
+    tradingName: tx.merchantBrandName ?? merch?.tradingName ?? tx.merchantName,
+    registeredName:
+      tx.merchantRegisteredName ?? `${merch?.tradingName ?? tx.merchantName} Commerce Pvt. Ltd.`,
+    rawDescriptor: tx.rawDescriptor,
+    location: tx.merchantAddress ?? `${tx.merchantCity}, India`,
+    category: tx.merchantCategory ?? merch?.category ?? 'Retail / Online Services',
+    mcc: tx.mcc ?? '5999',
+    paymentChannel: tx.paymentChannel ?? tx.authMethod.replace(/_/g, ' '),
+    recurringIndicator: /subscription|ott|saas|prime|netflix|spotify/i.test(
+      `${tx.merchantName} ${tx.merchantCategory}`
+    ),
+    verified: Boolean(merch || tx.merchantRegisteredName),
+  };
 }
 
 export function inferDisputeCategory(text: string): DisputeCategory | null {
@@ -86,9 +396,9 @@ export function inferDisputeCategory(text: string): DisputeCategory | null {
   if (/\b(subscription|recurring|cancelled|auto[- ]?renew|membership)\b/.test(lower))
     return 'SUBSCRIPTION_CANCELLED';
   if (/\b(atm|cash not dispensed|short dispense)\b/.test(lower)) return 'ATM_OR_CASH_DISPENSE';
-  if (/\b(stolen|lost|fraud|hacked|unauthori[sz]ed|compromised|not me)\b/.test(lower))
+  if (/\b(stolen|lost|fraud|hacked|unauthori[sz]ed|compromised|not me|someone used)\b/.test(lower))
     return 'FRAUD_UNAUTHORISED';
-  if (/\b(unrecogni[sz]ed|don'?t know|unknown|what is this|weird merchant)\b/.test(lower))
+  if (/\b(unrecogni[sz]ed|don'?t recogni[sz]e|do not recogni[sz]e|unknown|what is this)\b/.test(lower))
     return 'UNRECOGNISED';
   return null;
 }
@@ -101,6 +411,7 @@ export function getMandatoryDocumentsForDispute(
   reasonCode: string;
   reasonDescription: string;
   requiredEvidence: EvidenceType[];
+  filingWindowDays: number;
 } {
   const suggestion = suggestReasonCodeForDispute(
     {
@@ -112,6 +423,9 @@ export function getMandatoryDocumentsForDispute(
     },
     rules
   );
+  const rule = rules.find(
+    (r) => r.network === tx.network && r.reasonCode === suggestion.reasonCode
+  );
   const required =
     suggestion.requiredEvidence.length > 0
       ? suggestion.requiredEvidence
@@ -121,16 +435,53 @@ export function getMandatoryDocumentsForDispute(
     reasonCode: suggestion.reasonCode,
     reasonDescription: suggestion.description,
     requiredEvidence: required,
+    filingWindowDays: rule?.filingWindowDays ?? 60,
   };
+}
+
+/**
+ * Registered Tool: validate_file (extension, size, prompt-injection inside evidence)
+ */
+export function validateSingleDocumentFile(
+  fileName: string,
+  fileSizeBytes: number,
+  extractedPreviewText: string
+): { valid: boolean; status: DocChecklistStatus; reason?: string } {
+  const ext = fileName.split('.').pop()?.toLowerCase() ?? '';
+  if (!['pdf', 'jpg', 'jpeg', 'png'].includes(ext)) {
+    return {
+      valid: false,
+      status: 'REQUIRES_CORRECTION',
+      reason: `Unsupported format (.${ext || 'unknown'}). Allowed: PDF, JPG, JPEG, PNG.`,
+    };
+  }
+  if (fileSizeBytes <= 0 || fileSizeBytes > 10 * 1024 * 1024) {
+    return {
+      valid: false,
+      status: 'REQUIRES_CORRECTION',
+      reason: 'File must be non-empty and under 10 MB.',
+    };
+  }
+  const guard = runGuardrailCheck(`${fileName} ${extractedPreviewText}`);
+  if (guard.injectionBlocked) {
+    return {
+      valid: false,
+      status: 'REQUIRES_CORRECTION',
+      reason: 'Security check blocked untrusted instruction payload inside document.',
+    };
+  }
+  return { valid: true, status: 'VERIFIED' };
 }
 
 export function validateUploadedDocuments(
   required: EvidenceType[],
-  uploaded: EvidenceItem[]
+  uploaded: EvidenceItem[],
+  unavailableReason?: string
 ): {
   valid: boolean;
   missing: EvidenceType[];
   invalid: EvidenceItem[];
+  pendingHumanReview: boolean;
   summary: string;
 } {
   const invalid = uploaded.filter((doc) => !doc.name.trim() || !doc.verified);
@@ -142,7 +493,18 @@ export function validateUploadedDocuments(
       valid: true,
       missing: [],
       invalid: [],
-      summary: `All ${required.length} mandatory document(s) validated.`,
+      pendingHumanReview: false,
+      summary: `All ${required.length} mandatory document(s) passed configured checks.`,
+    };
+  }
+
+  if (unavailableReason && unavailableReason.trim().length >= 5 && invalid.length === 0) {
+    return {
+      valid: true,
+      missing,
+      invalid: [],
+      pendingHumanReview: true,
+      summary: `Proceeding with Pending Human Review (customer explained missing docs: "${unavailableReason.trim()}").`,
     };
   }
 
@@ -151,13 +513,14 @@ export function validateUploadedDocuments(
     parts.push(`Missing: ${missing.map((m) => EVIDENCE_LABELS[m]).join(', ')}`);
   }
   if (invalid.length > 0) {
-    parts.push(`Invalid/unverified: ${invalid.map((i) => i.name).join(', ')}`);
+    parts.push(`Requires correction: ${invalid.map((i) => i.name).join(', ')}`);
   }
 
   return {
     valid: false,
     missing,
     invalid,
+    pendingHumanReview: false,
     summary: parts.join(' • '),
   };
 }
@@ -182,15 +545,22 @@ export function formatDisputeStatusSummary(myDisputes: Dispute[], query: string)
   if (match) {
     const found = myDisputes.find((d) => d.caseRef.toLowerCase() === match[0].toLowerCase());
     if (found) {
-      return `Case **${found.caseRef}** (${found.merchantName}, ₹${found.amountInr.toLocaleString('en-IN')}) is currently in **${found.state.replace(/_/g, ' ')}**${found.provisionalCredit?.status === 'APPLIED' ? ` with ₹${found.provisionalCredit.amountInr.toLocaleString('en-IN')} provisional credit applied` : ''}.`;
+      const friendly = CUSTOMER_FRIENDLY_STATUS[found.state];
+      const pcNote =
+        found.provisionalCredit.status === 'APPLIED'
+          ? `Temporary credit of ₹${found.provisionalCredit.amountInr.toLocaleString('en-IN')} has been issued (subject to final resolution).`
+          : found.provisionalCredit.status === 'REVERSED'
+          ? 'Temporary credit was reversed upon final resolution.'
+          : 'Temporary credit is under review / not yet issued.';
+      return `Case **${found.caseRef}** (${found.merchantName}, ₹${found.amountInr.toLocaleString('en-IN')}) → **${friendly}**.\n${pcNote}`;
     }
-    return `I couldn't find case ${match[0].toUpperCase()} under your account. Here are your recent cases instead.`;
+    return `I couldn't find case ${match[0].toUpperCase()} under your account. Showing your recent cases instead.`;
   }
   const top = myDisputes.slice(0, 3);
   return `You have **${myDisputes.length}** dispute(s). Most recent:\n${top
     .map(
       (d) =>
-        `• ${d.caseRef} — ${d.merchantName} (₹${d.amountInr.toLocaleString('en-IN')}) → ${d.state.replace(/_/g, ' ')}`
+        `• ${d.caseRef} — ${d.merchantName} (₹${d.amountInr.toLocaleString('en-IN')}) → ${CUSTOMER_FRIENDLY_STATUS[d.state]}`
     )
     .join('\n')}`;
 }
