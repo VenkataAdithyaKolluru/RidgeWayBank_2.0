@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   FlaskConical,
-  Play,
   TrendingUp,
   CheckCircle2,
   Info,
@@ -12,22 +11,13 @@ import { useAppStore } from '../../state/useAppStore';
 import {
   evaluateIndependentDataset,
   scoreBacktest,
-  type BacktestScorecard,
-  type IndependentEvalScorecard,
 } from '../../domain/reasonCodes';
 
 export const BacktestPage: React.FC = () => {
   const { backtestCases, rules } = useAppStore();
   const [tab, setTab] = useState<'INDEPENDENT' | 'HISTORICAL'>('INDEPENDENT');
-  const [evalCard, setEvalCard] = useState<IndependentEvalScorecard>(() =>
-    evaluateIndependentDataset(rules)
-  );
-  const [scorecard, setScorecard] = useState<BacktestScorecard | null>(null);
-
-  const handleRunBoth = () => {
-    setEvalCard(evaluateIndependentDataset(rules));
-    setScorecard(scoreBacktest(backtestCases, rules));
-  };
+  const evalCard = useMemo(() => evaluateIndependentDataset(rules), [rules]);
+  const scorecard = useMemo(() => scoreBacktest(backtestCases, rules), [backtestCases, rules]);
 
   return (
     <div className="space-y-5">
@@ -42,14 +32,6 @@ export const BacktestPage: React.FC = () => {
             accuracy, precision, and recall) plus the 60-case historical rule-alignment benchmark.
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={handleRunBoth}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 text-xs font-semibold text-white transition-colors"
-        >
-          <Play className="w-3.5 h-3.5" /> Re-run Evaluations
-        </button>
       </div>
 
       {/* Mode Switcher */}
@@ -68,10 +50,7 @@ export const BacktestPage: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() => {
-            setTab('HISTORICAL');
-            if (!scorecard) setScorecard(scoreBacktest(backtestCases, rules));
-          }}
+          onClick={() => setTab('HISTORICAL')}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
             tab === 'HISTORICAL'
               ? 'bg-blue-800 text-white'
@@ -236,11 +215,6 @@ export const BacktestPage: React.FC = () => {
               </table>
             </div>
           </div>
-        </div>
-      ) : !scorecard ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-          Click &ldquo;Re-run Evaluations&rdquo; to compare the human baseline against Reason-Code
-          Agent recommendations.
         </div>
       ) : (
         <div className="space-y-5">

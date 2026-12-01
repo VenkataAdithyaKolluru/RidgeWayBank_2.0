@@ -3,13 +3,13 @@ import { BASE_NOW_ISO } from '../data/seed';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   // Primary / Main Model Configuration
-  primaryModel: 'gemini-2.5-pro-bank-gw',
+  primaryModel: 'gemini3.5-flash-lite',
   primaryTemperature: 0.1,
   primaryTimeoutMs: 8000,
   primaryMaxTokens: 2048,
 
   // Fallback Model Configuration (independent)
-  fallbackModel: 'gemini-2.5-flash-bank-gw',
+  fallbackModel: 'gpt-4o-mini',
   fallbackTemperature: 0.2,
   fallbackTimeoutMs: 5000,
   fallbackMaxTokens: 1024,

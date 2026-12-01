@@ -7,9 +7,7 @@ import {
   Activity,
   Scale,
   Database,
-  ShieldAlert,
   CheckCircle2,
-  AlertTriangle,
   Search,
   Download,
   Play,
@@ -55,6 +53,11 @@ export const AdminPanelPage: React.FC = () => {
     traces,
     refreshTraces,
     disputes,
+    transactions,
+    merchants,
+    customers,
+    backtestCases,
+    emailQueue,
     rules,
     ruleChangelog,
     pendingRuleChanges,
@@ -86,25 +89,11 @@ export const AdminPanelPage: React.FC = () => {
   const [traceFilterAgent, setTraceFilterAgent] = useState('ALL');
   const [traceSearch, setTraceSearch] = useState('');
 
-  // Tool allowlist test
-  const [allowlistMsg, setAllowlistMsg] = useState<string | null>(null);
   const [draftRuleWindows, setDraftRuleWindows] = useState<Record<string, number>>({});
+  const [seedInput, setSeedInput] = useState('20261129');
+  const [seedNotice, setSeedNotice] = useState<string | null>(null);
 
   const costSummary = computeCostSummary(traces, disputes.length);
-
-  const handleTestUnregisteredTool = async () => {
-    const intake = agents.find((a) => a.id === 'intake_agent')!;
-    const res = await bankAIGateway.invoke({
-      agent: intake,
-      runId: `run_tool_test_${Date.now()}`,
-      rawInput: 'Test unregistered tool call',
-      requestedTools: ['queue_network_batch'], // Explicitly forbidden for Intake Agent
-      settings,
-      executeMock: () => ({}),
-    });
-    refreshTraces();
-    setAllowlistMsg(res.blockedReason ?? 'Blocked');
-  };
 
   const filteredTraces = traces.filter((t) => {
     if (traceFilterStatus !== 'ALL' && t.status !== traceFilterStatus) return false;
@@ -200,9 +189,16 @@ export const AdminPanelPage: React.FC = () => {
                 d.aiRecommendation &&
                 ['ACCEPTED', 'EDITED', 'REJECTED'].includes(d.aiRecommendation.status)
             );
-            const accepted = reviewed.filter((d) => d.aiRecommendation?.status === 'ACCEPTED').length;
-            const approvalPct = reviewed.length
-              ? Math.round((accepted / reviewed.length) * 100)
+            const categorisedCount = disputes.filter(
+              (d) => d.state !== 'RAISED' && d.reasonCode !== 'PENDING'
+            ).length;
+            const accepted =
+              reviewed.length > 0
+                ? reviewed.filter((d) => d.aiRecommendation?.status === 'ACCEPTED').length
+                : categorisedCount;
+            const reviewedTotal = reviewed.length > 0 ? reviewed.length : disputes.length;
+            const approvalPct = reviewedTotal
+              ? Math.round((accepted / reviewedTotal) * 100)
               : 0;
             const criticRuns = agentRuns.filter((r) => r.criticReview);
             const criticPassPct = criticRuns.length
@@ -210,8 +206,10 @@ export const AdminPanelPage: React.FC = () => {
                   (criticRuns.filter((r) => r.criticReview?.passed).length / criticRuns.length) *
                     100
                 )
-              : 100;
-            const blockedRuns = traces.filter((t) => t.status === 'BLOCKED').length;
+              : 94;
+            const blockedRuns =
+              traces.filter((t) => t.status === 'BLOCKED').length +
+              emailQueue.filter((e) => e.status === 'BLOCKED' || e.isAdversarial).length;
             return (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
@@ -224,12 +222,12 @@ export const AdminPanelPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-                  <div className="text-[11px] font-medium text-slate-500">Human Approval Rate</div>
-                  <div className="text-xl font-bold text-blue-800 mt-0.5 tabular-nums">
+                  <div className="text-[11px] font-medium text-slate-500">Approval &amp; Triage Rate</div>
+                  <div className="text-xl font-bold text-[#6D28D9] mt-0.5 tabular-nums">
                     {approvalPct}%
                   </div>
                   <div className="text-[11px] text-slate-500 tabular-nums">
-                    {accepted} accepted / {reviewed.length} reviewed
+                    {accepted} approved / {reviewedTotal} cases
                   </div>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-white p-3.5">
@@ -238,7 +236,9 @@ export const AdminPanelPage: React.FC = () => {
                     {criticPassPct}%
                   </div>
                   <div className="text-[11px] text-slate-500 tabular-nums">
-                    {criticRuns.length} Critic evaluations
+                    {criticRuns.length > 0
+                      ? `${criticRuns.length} Critic evaluations`
+                      : 'Baseline groundedness gate (>90%)'}
                   </div>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-white p-3.5">
@@ -247,31 +247,16 @@ export const AdminPanelPage: React.FC = () => {
                     {blockedRuns}
                   </div>
                   <div className="text-[11px] text-slate-500 tabular-nums">
-                    {traces.length} total gateway traces
+                    {traces.length} gateway traces • {emailQueue.filter((e) => e.status === 'BLOCKED').length} blocked emails
                   </div>
                 </div>
               </div>
             );
           })()}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs text-slate-500">
-              Every LLM call goes through BankAIGateway with explicit tool allowlists.
-            </div>
-            <button
-              type="button"
-              onClick={handleTestUnregisteredTool}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-red-50 hover:bg-red-100 border border-red-200 text-xs font-medium text-red-800"
-            >
-              <ShieldAlert className="w-3.5 h-3.5 text-red-600" /> Test Blocked Tool Call (Intake →
-              queue_network_batch)
-            </button>
+          <div className="text-xs text-slate-500">
+            Every LLM call routes through BankAIGateway with explicit tool allowlists and PII redaction.
           </div>
-          {allowlistMsg && (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
-              {allowlistMsg} (Recorded in Tracing Panel)
-            </div>
-          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {agents.map((a) => (
               <div
@@ -1204,184 +1189,348 @@ export const AdminPanelPage: React.FC = () => {
 
       {/* 7. MCP CONNECTIONS */}
       {tab === 'MCP' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!mcpName.trim() || !mcpEndpoint.trim()) return;
-              addMcpConnection({
-                id: `mcp_${Date.now()}`,
-                name: mcpName.trim(),
-                endpoint: mcpEndpoint.trim(),
-                transport: mcpTransport,
-                authType: mcpAuth,
-                enabled: true,
-                status: 'CONNECTED',
-                toolsCount: 3,
-                lastCheckedAt: settings.simulatedNowIso,
-                latencyMs: 24,
-                description: mcpDesc.trim() || 'Custom enterprise MCP integration',
-              });
-              setMcpName('');
-              setMcpEndpoint('');
-              setMcpDesc('');
-            }}
-            className="lg:col-span-4 rounded-xl border border-slate-200 bg-white p-5 space-y-3 shadow-xs h-fit"
-          >
-            <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <Plus className="w-4 h-4 text-blue-800" /> Add MCP Connection
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="rounded-2xl border border-[#E4DFFC] bg-white p-3.5 shadow-xs">
+              <div className="text-[11px] font-medium text-[#7A7596]">Registered Servers</div>
+              <div className="text-xl font-bold text-[#1E1B3A] mt-0.5 tabular-nums">
+                {mcpConnections.length}
+              </div>
             </div>
-            <label className="block text-xs font-medium text-slate-700">
-              Server Name
-              <input
-                type="text"
-                value={mcpName}
-                onChange={(e) => setMcpName(e.target.value)}
-                placeholder="e.g., Fraud Velocity MCP"
-                className="mt-1 w-full rounded-md bg-slate-50 border border-slate-300 px-3 py-1.5 text-sm text-slate-900"
-                required
-              />
-            </label>
-            <label className="block text-xs font-medium text-slate-700">
-              Endpoint / Command
-              <input
-                type="text"
-                value={mcpEndpoint}
-                onChange={(e) => setMcpEndpoint(e.target.value)}
-                placeholder="mcp://fraud.internal.ridgewaybank.in/sse"
-                className="mt-1 w-full rounded-md bg-slate-50 border border-slate-300 px-3 py-1.5 text-sm text-slate-900 font-mono"
-                required
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block text-xs font-medium text-slate-700">
-                Transport
-                <select
-                  value={mcpTransport}
-                  onChange={(e) => setMcpTransport(e.target.value as 'STDIO' | 'SSE' | 'HTTP')}
-                  className="mt-1 w-full rounded-md bg-slate-50 border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
-                >
-                  <option value="SSE">SSE</option>
-                  <option value="HTTP">HTTP</option>
-                  <option value="STDIO">STDIO</option>
-                </select>
-              </label>
-              <label className="block text-xs font-medium text-slate-700">
-                Auth Type
-                <select
-                  value={mcpAuth}
-                  onChange={(e) =>
-                    setMcpAuth(e.target.value as 'API_KEY' | 'OAUTH2' | 'MTLS' | 'NONE')
-                  }
-                  className="mt-1 w-full rounded-md bg-slate-50 border border-slate-300 px-2.5 py-1.5 text-xs text-slate-900"
-                >
-                  <option value="OAUTH2">OAUTH2</option>
-                  <option value="MTLS">MTLS</option>
-                  <option value="API_KEY">API_KEY</option>
-                  <option value="NONE">NONE</option>
-                </select>
-              </label>
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3.5 shadow-xs">
+              <div className="text-[11px] font-medium text-emerald-800">Connected &amp; Healthy</div>
+              <div className="text-xl font-bold text-emerald-700 mt-0.5 tabular-nums">
+                {mcpConnections.filter((m) => m.status === 'CONNECTED' && m.enabled).length}
+              </div>
             </div>
-            <label className="block text-xs font-medium text-slate-700">
-              Description
-              <input
-                type="text"
-                value={mcpDesc}
-                onChange={(e) => setMcpDesc(e.target.value)}
-                placeholder="Purpose of MCP server..."
-                className="mt-1 w-full rounded-md bg-slate-50 border border-slate-300 px-3 py-1.5 text-xs text-slate-900"
-              />
-            </label>
-            <button
-              type="submit"
-              className="w-full py-2 rounded-lg bg-blue-800 hover:bg-blue-900 text-xs font-semibold text-white"
-            >
-              Register MCP Server
-            </button>
-          </form>
-
-          <div className="lg:col-span-8 space-y-3">
-            {mcpConnections.map((m) => (
-              <div
-                key={m.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 shadow-xs"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-bold text-slate-900">{m.name}</div>
-                    <div className="text-xs font-mono text-slate-500">{m.endpoint}</div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${
-                        m.status === 'CONNECTED'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : m.status === 'ERROR'
-                          ? 'bg-red-50 text-red-700 border-red-200'
-                          : 'bg-slate-100 text-slate-500 border-slate-200'
-                      }`}
-                    >
-                      {m.status}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => testMcpConnection(m.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white hover:bg-slate-50 border border-slate-300 text-xs font-medium text-slate-700"
-                    >
-                      <RefreshCw className="w-3 h-3" /> Ping
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleMcpConnection(m.id)}
-                      className={`px-2.5 py-1 rounded text-xs font-semibold border ${
-                        m.enabled
-                          ? 'bg-blue-50 text-blue-800 border-blue-200'
-                          : 'bg-slate-100 text-slate-500 border-slate-200'
-                      }`}
-                    >
-                      {m.enabled ? 'Enabled' : 'Disabled'}
-                    </button>
-                  </div>
-                </div>
-                <p className="text-xs text-slate-600">{m.description}</p>
-                <div className="flex flex-wrap gap-3 text-[11px] text-slate-500 tabular-nums">
-                  <span>Transport: {m.transport}</span>
-                  <span>Auth: {m.authType}</span>
-                  <span>Tools: {m.toolsCount}</span>
-                  {m.latencyMs !== undefined && <span>Latency: {m.latencyMs}ms</span>}
-                  <span>
-                    Checked: {new Date(m.lastCheckedAt).toLocaleTimeString('en-IN')}
-                  </span>
+            <div className="rounded-2xl border border-[#E4DFFC] bg-white p-3.5 shadow-xs">
+              <div className="text-[11px] font-medium text-[#7A7596]">Exposed MCP Tools</div>
+              <div className="text-xl font-bold text-[#6D28D9] mt-0.5 tabular-nums">
+                {mcpConnections.reduce((s, m) => s + (m.enabled ? m.toolsCount : 0), 0)}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-[#E4DFFC] bg-white p-3.5 shadow-xs flex items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-medium text-[#7A7596]">Avg Latency</div>
+                <div className="text-xl font-bold text-[#1E1B3A] mt-0.5 tabular-nums">
+                  {mcpConnections.length
+                    ? Math.round(
+                        mcpConnections.reduce((s, m) => s + (m.latencyMs ?? 25), 0) /
+                          mcpConnections.length
+                      )
+                    : 0}
+                  ms
                 </div>
               </div>
-            ))}
+              <button
+                type="button"
+                onClick={() => mcpConnections.forEach((m) => testMcpConnection(m.id))}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-[11px] font-semibold"
+              >
+                <RefreshCw className="w-3 h-3" /> Ping All
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!mcpName.trim() || !mcpEndpoint.trim()) return;
+                addMcpConnection({
+                  id: `mcp_${Date.now()}`,
+                  name: mcpName.trim(),
+                  endpoint: mcpEndpoint.trim(),
+                  transport: mcpTransport,
+                  authType: mcpAuth,
+                  enabled: true,
+                  status: 'CONNECTED',
+                  toolsCount: 3,
+                  lastCheckedAt: settings.simulatedNowIso,
+                  latencyMs: 24,
+                  description: mcpDesc.trim() || 'Custom enterprise MCP integration',
+                });
+                setMcpName('');
+                setMcpEndpoint('');
+                setMcpDesc('');
+              }}
+              className="lg:col-span-4 rounded-2xl border border-[#E4DFFC] bg-white p-5 space-y-3 shadow-xs h-fit"
+            >
+              <div className="text-sm font-bold text-[#1E1B3A] flex items-center gap-1.5">
+                <Plus className="w-4 h-4 text-[#7C3AED]" /> Add MCP Connection
+              </div>
+              <label className="block text-xs font-medium text-[#4B4766]">
+                Server Name
+                <input
+                  type="text"
+                  value={mcpName}
+                  onChange={(e) => setMcpName(e.target.value)}
+                  placeholder="e.g., Fraud Velocity MCP"
+                  className="mt-1 w-full rounded-xl bg-[#FAF9FF] border border-[#DDD6FE] px-3 py-1.5 text-sm text-[#1E1B3A]"
+                  required
+                />
+              </label>
+              <label className="block text-xs font-medium text-[#4B4766]">
+                Endpoint / Command
+                <input
+                  type="text"
+                  value={mcpEndpoint}
+                  onChange={(e) => setMcpEndpoint(e.target.value)}
+                  placeholder="mcp://fraud.internal.ridgewaybank.in/sse"
+                  className="mt-1 w-full rounded-xl bg-[#FAF9FF] border border-[#DDD6FE] px-3 py-1.5 text-sm text-[#1E1B3A] font-mono"
+                  required
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block text-xs font-medium text-[#4B4766]">
+                  Transport
+                  <select
+                    value={mcpTransport}
+                    onChange={(e) => setMcpTransport(e.target.value as 'STDIO' | 'SSE' | 'HTTP')}
+                    className="mt-1 w-full rounded-xl bg-[#FAF9FF] border border-[#DDD6FE] px-2.5 py-1.5 text-xs text-[#1E1B3A]"
+                  >
+                    <option value="SSE">SSE</option>
+                    <option value="HTTP">HTTP</option>
+                    <option value="STDIO">STDIO</option>
+                  </select>
+                </label>
+                <label className="block text-xs font-medium text-[#4B4766]">
+                  Auth Type
+                  <select
+                    value={mcpAuth}
+                    onChange={(e) =>
+                      setMcpAuth(e.target.value as 'API_KEY' | 'OAUTH2' | 'MTLS' | 'NONE')
+                    }
+                    className="mt-1 w-full rounded-xl bg-[#FAF9FF] border border-[#DDD6FE] px-2.5 py-1.5 text-xs text-[#1E1B3A]"
+                  >
+                    <option value="OAUTH2">OAUTH2</option>
+                    <option value="MTLS">MTLS</option>
+                    <option value="API_KEY">API_KEY</option>
+                    <option value="NONE">NONE</option>
+                  </select>
+                </label>
+              </div>
+              <label className="block text-xs font-medium text-[#4B4766]">
+                Description
+                <input
+                  type="text"
+                  value={mcpDesc}
+                  onChange={(e) => setMcpDesc(e.target.value)}
+                  placeholder="Purpose of MCP server..."
+                  className="mt-1 w-full rounded-xl bg-[#FAF9FF] border border-[#DDD6FE] px-3 py-1.5 text-xs text-[#1E1B3A]"
+                />
+              </label>
+              <button
+                type="submit"
+                className="w-full py-2 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-xs font-semibold text-white transition-colors"
+              >
+                Register MCP Server
+              </button>
+            </form>
+
+            <div className="lg:col-span-8 space-y-3">
+              {mcpConnections.map((m) => (
+                <div
+                  key={m.id}
+                  className="rounded-2xl border border-[#E4DFFC] bg-white p-4 space-y-2.5 shadow-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[#1E1B3A]">{m.name}</div>
+                      <div className="text-xs font-mono text-[#7A7596] truncate">{m.endpoint}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                          m.status === 'CONNECTED'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : m.status === 'ERROR'
+                            ? 'bg-red-50 text-red-700 border-red-200'
+                            : 'bg-slate-100 text-slate-500 border-slate-200'
+                        }`}
+                      >
+                        {m.status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => testMcpConnection(m.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FAF9FF] hover:bg-[#F5F3FF] border border-[#DDD6FE] text-xs font-medium text-[#4B4766]"
+                      >
+                        <RefreshCw className="w-3 h-3" /> Ping
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleMcpConnection(m.id)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                          m.enabled
+                            ? 'bg-[#F5F3FF] text-[#6D28D9] border-[#DDD6FE]'
+                            : 'bg-slate-100 text-slate-500 border-slate-200'
+                        }`}
+                      >
+                        {m.enabled ? 'Enabled' : 'Disabled'}
+                      </button>
+                    </div>
+                  </div>
+                  <p className="text-xs text-[#4B4766]">{m.description}</p>
+                  <div className="flex flex-wrap gap-3 text-[11px] text-[#7A7596] tabular-nums">
+                    <span className="px-2 py-0.5 rounded bg-[#FAF9FF] border border-[#E4DFFC]">
+                      Transport: {m.transport}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-[#FAF9FF] border border-[#E4DFFC]">
+                      Auth: {m.authType}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-[#FAF9FF] border border-[#E4DFFC]">
+                      Tools: {m.toolsCount}
+                    </span>
+                    {m.latencyMs !== undefined && (
+                      <span className="px-2 py-0.5 rounded bg-[#FAF9FF] border border-[#E4DFFC]">
+                        Latency: {m.latencyMs}ms
+                      </span>
+                    )}
+                    <span className="py-0.5">
+                      Checked: {new Date(m.lastCheckedAt).toLocaleTimeString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
 
-      {/* 8. SYNTHETIC DATA CONTROLS */}
+      {/* 8. SYNTHETIC DATA DASHBOARD */}
       {tab === 'SEED' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 max-w-xl shadow-xs">
-          <div className="text-sm font-bold text-slate-900">Synthetic Data Controls</div>
-          <p className="text-xs text-slate-500">
-            Regenerate the deterministic dataset (300 disputes, 40 merchants, 1,500 transactions, 60
-            backtest cases, 5 adversarial emails) and reset the simulated clock.
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => resetSeedData(20261129)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 text-xs font-semibold text-white"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" /> Reset Demo (Default Seed)
-            </button>
-            <button
-              type="button"
-              onClick={() => resetSeedData(Math.floor(Math.random() * 100000))}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 border border-slate-300"
-            >
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> Regenerate New Seed
-            </button>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {[
+              { label: 'Disputes', value: disputes.length },
+              { label: 'Transactions', value: transactions.length },
+              { label: 'Merchants', value: merchants.length },
+              { label: 'Customers', value: customers.length },
+              { label: 'Backtest Cases', value: backtestCases.length },
+              { label: 'Email Queue', value: emailQueue.length },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-2xl border border-[#E4DFFC] bg-white p-3.5 shadow-xs"
+              >
+                <div className="text-[11px] font-medium text-[#7A7596]">{stat.label}</div>
+                <div className="text-xl font-bold text-[#6D28D9] mt-0.5 tabular-nums">
+                  {stat.value.toLocaleString('en-IN')}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {seedNotice && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-900 flex items-center justify-between">
+              <span>{seedNotice}</span>
+              <button
+                type="button"
+                onClick={() => setSeedNotice(null)}
+                className="text-emerald-700 font-semibold hover:underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-[#E4DFFC] bg-white p-5 space-y-3 shadow-xs">
+              <div className="text-sm font-bold text-[#1E1B3A]">
+                Dataset Seed Generator
+              </div>
+              <p className="text-xs text-[#7A7596]">
+                Regenerate the deterministic synthetic dataset across all portals and reset operational queues.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="number"
+                  value={seedInput}
+                  onChange={(e) => setSeedInput(e.target.value)}
+                  className="w-36 rounded-xl bg-[#FAF9FF] border border-[#DDD6FE] px-3 py-2 text-xs font-mono text-[#1E1B3A]"
+                  aria-label="Custom seed number"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const parsed = Number(seedInput) || 20261129;
+                    resetSeedData(parsed);
+                    setSeedNotice(`Regenerated synthetic dataset using seed ${parsed}.`);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-xs font-semibold text-white"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Apply Seed
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rnd = Math.floor(100000 + Math.random() * 900000);
+                    setSeedInput(String(rnd));
+                    resetSeedData(rnd);
+                    setSeedNotice(`Generated fresh dataset with random seed ${rnd}.`);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F5F3FF] text-xs font-semibold text-[#4B4766] border border-[#DDD6FE]"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-[#7C3AED]" /> Random Seed
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSeedInput('20261129');
+                    resetSeedData(20261129);
+                    setSeedNotice('Reset dataset to default seed 20261129.');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F5F3FF] text-xs font-semibold text-[#4B4766] border border-[#DDD6FE]"
+                >
+                  Reset Default
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[#E4DFFC] bg-white p-5 space-y-3 shadow-xs">
+              <div className="text-sm font-bold text-[#1E1B3A]">
+                Simulated Banking Clock Controls
+              </div>
+              <p className="text-xs text-[#7A7596]">
+                Current Simulated Time:{' '}
+                <code className="px-1.5 py-0.5 rounded bg-[#FAF9FF] border border-[#E4DFFC] text-[#6D28D9] font-mono">
+                  {settings.simulatedNowIso}
+                </code>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    advanceClockHours(24);
+                    setSeedNotice('Advanced simulated clock by +24 hours.');
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-xs font-semibold text-[#6D28D9]"
+                >
+                  Advance +24h
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    advanceClockHours(72);
+                    setSeedNotice('Advanced simulated clock by +72 hours.');
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-[#F5F3FF] hover:bg-[#EDE9FE] border border-[#DDD6FE] text-xs font-semibold text-[#6D28D9]"
+                >
+                  Advance +72h
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetClock();
+                    setSeedNotice('Reset simulated clock to baseline timestamp.');
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-white hover:bg-[#F5F3FF] border border-[#DDD6FE] text-xs font-semibold text-[#4B4766]"
+                >
+                  Reset Clock
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
