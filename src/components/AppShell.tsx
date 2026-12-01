@@ -191,19 +191,21 @@ export const AppShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100"
+              className="lg:hidden p-2 rounded-full border border-[#E4DFFC] dark:border-[#2B244D] text-[#4B4766] dark:text-[#D6D1EB] hover:bg-[#F5F3FF] dark:hover:bg-[#201B3D]"
               aria-label="Open menu"
             >
               <Menu className="w-4 h-4" />
             </button>
 
             <label className="flex items-center gap-2 text-xs">
-              <span className="text-slate-500 font-medium hidden sm:inline">Role:</span>
+              <span className="text-[#7A7596] dark:text-[#A199C2] font-semibold hidden sm:inline">
+                Role:
+              </span>
               <select
                 aria-label="Switch Active Role"
                 value={currentUser.role}
                 onChange={(e) => handleRoleSwitch(e.target.value as Role)}
-                className="rounded-md bg-slate-50 border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-800/20 focus:border-blue-800"
+                className="rounded-full bg-[#FAF9FF] dark:bg-[#110E22] border border-[#E4DFFC] dark:border-[#3C336B] px-3.5 py-1.5 text-xs font-semibold text-[#1E1B3A] dark:text-[#F5F3FF] focus:outline-none focus:border-[#7C3AED]"
               >
                 {DEMO_ACCOUNTS.map((acc) => (
                   <option key={acc.role} value={acc.role}>
@@ -217,9 +219,9 @@ export const AppShell: React.FC = () => {
           {/* Telemetry & Controls */}
           <div className="flex flex-wrap items-center gap-2">
             {showClockControls && (
-              <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-xs">
-                <Clock className="w-3.5 h-3.5 text-blue-800" />
-                <span className="font-mono text-slate-700 tabular-nums">
+              <div className="flex items-center gap-1 bg-[#FAF9FF] dark:bg-[#110E22] border border-[#E4DFFC] dark:border-[#2B244D] rounded-full px-3 py-1 text-xs">
+                <Clock className="w-3.5 h-3.5 text-[#7C3AED] dark:text-[#C4B5FD]" />
+                <span className="font-mono text-[#4B4766] dark:text-[#D6D1EB] tabular-nums">
                   {new Date(settings.simulatedNowIso).toLocaleString('en-IN', {
                     month: 'short',
                     day: 'numeric',
@@ -230,7 +232,7 @@ export const AppShell: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => advanceClockHours(24)}
-                  className="ml-1 px-1.5 py-0.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700"
+                  className="ml-1 px-2 py-0.5 rounded-full bg-white dark:bg-[#201B3D] hover:bg-[#F5F3FF] border border-[#E4DFFC] dark:border-[#3C336B] text-[11px] font-semibold text-[#4B4766] dark:text-[#D6D1EB]"
                   title="Advance simulated clock by 24 hours"
                 >
                   +24h
@@ -238,7 +240,7 @@ export const AppShell: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => advanceClockHours(72)}
-                  className="px-1.5 py-0.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-700"
+                  className="px-2 py-0.5 rounded-full bg-white dark:bg-[#201B3D] hover:bg-[#F5F3FF] border border-[#E4DFFC] dark:border-[#3C336B] text-[11px] font-semibold text-[#4B4766] dark:text-[#D6D1EB]"
                   title="Advance simulated clock by 72 hours"
                 >
                   +72h
@@ -246,7 +248,7 @@ export const AppShell: React.FC = () => {
                 <button
                   type="button"
                   onClick={resetClock}
-                  className="px-1.5 py-0.5 rounded bg-white hover:bg-slate-100 border border-slate-200 text-[11px] text-slate-500"
+                  className="px-2 py-0.5 rounded-full bg-white dark:bg-[#201B3D] hover:bg-[#F5F3FF] border border-[#E4DFFC] dark:border-[#3C336B] text-[11px] text-[#7A7596] dark:text-[#A199C2]"
                 >
                   Reset
                 </button>
@@ -255,23 +257,23 @@ export const AppShell: React.FC = () => {
 
             {showInfraTelemetry && (
               <>
-                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-md px-2 py-1 text-xs">
-                  <Activity className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-slate-600 tabular-nums">
+                <div className="flex items-center gap-1.5 bg-[#FAF9FF] dark:bg-[#110E22] border border-[#E4DFFC] dark:border-[#2B244D] rounded-full px-3 py-1 text-xs">
+                  <Activity className="w-3.5 h-3.5 text-[#059669]" />
+                  <span className="text-[#4B4766] dark:text-[#D6D1EB] tabular-nums">
                     10 req/s ({telemetry.acceptedLive} live / {telemetry.fellBackToCache} cache)
                   </span>
                   <button
                     type="button"
                     onClick={handleSimulateBurst}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-800 text-[11px] font-medium border border-blue-200"
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F5F3FF] dark:bg-[#221B42] hover:bg-[#EDE9FE] text-[#7C3AED] dark:text-[#C4B5FD] text-[11px] font-semibold border border-[#DDD6FE] dark:border-[#4C3B8F]"
                   >
                     <Zap className="w-3 h-3" /> 25 req/s Burst
                   </button>
                 </div>
 
                 {fallbackActive && (
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-50 border border-amber-200 text-xs font-medium text-amber-800">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> Fallback active
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFFBEB] dark:bg-[#261C0E] border border-amber-200 dark:border-[#634619] text-xs font-semibold text-[#B45309] dark:text-[#FCD34D]">
+                    <AlertTriangle className="w-3.5 h-3.5 text-[#B45309]" /> Fallback active
                   </span>
                 )}
               </>
@@ -285,7 +287,7 @@ export const AppShell: React.FC = () => {
                 signOut();
                 navigate('/');
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-red-50 dark:hover:bg-red-950/50 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-red-700 dark:hover:text-red-300 border border-slate-200 dark:border-slate-700 hover:border-red-200 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#201B3D] hover:bg-[#FEF2F2] dark:hover:bg-[#291519] text-xs font-semibold text-[#4B4766] dark:text-[#D6D1EB] hover:text-[#DC2626] dark:hover:text-[#FCA5A5] border border-[#E4DFFC] dark:border-[#2B244D] transition-colors"
               title="Log out and return to Sign In"
             >
               <LogOut className="w-3.5 h-3.5" /> Log Out

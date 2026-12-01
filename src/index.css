@@ -45,9 +45,68 @@
    Dark:  #0D0B1A -> #131026 canvas, #16132B cards, #7C3AED / #8B5CF6 accent
    ========================================================================== */
 
+/* ==========================================================================
+   Sign-In Page Fashion Modernization Layer Across All Inner Pages
+   Cards (18px), Pill Buttons (9999px), Rounded-XL Inputs & Tables
+   ========================================================================== */
+main h1 {
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+
+main input:not([type="checkbox"]):not([type="radio"]),
+main select,
+main textarea,
+header select {
+  border-radius: 0.75rem !important;
+  border-color: #E4DFFC;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+main input::placeholder,
+main textarea::placeholder {
+  color: #7A7596;
+  opacity: 0.85;
+}
+
+main input:not([type="checkbox"]):not([type="radio"]):focus,
+main select:focus,
+main textarea:focus {
+  border-color: #7C3AED !important;
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+}
+
+/* Modernize action buttons to pill-shaped Sign-In fashion (excluding list-row cards) */
+main button[class*="rounded-lg"]:not(.text-left),
+main button[class*="rounded-md"]:not(.text-left),
+main a[class*="rounded-lg"] {
+  border-radius: 9999px !important;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+main button.bg-blue-800,
+main button.bg-emerald-700,
+main button.bg-emerald-600,
+main button.bg-red-600 {
+  box-shadow: 0 6px 16px rgba(124, 58, 237, 0.16);
+}
+
+/* Modernize cards and tables */
+main div.rounded-xl {
+  border-radius: 1.125rem !important;
+  box-shadow: 0 6px 24px rgba(124, 58, 237, 0.045);
+}
+
+main table thead th {
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 700;
+}
+
 /* Light Mode Harmonization */
 html:not(.dark) .rounded-xl {
-  border-radius: 1rem;
+  border-radius: 1.125rem;
 }
 html:not(.dark) .border-slate-200,
 html:not(.dark) [class*="border-slate-200/"] {
