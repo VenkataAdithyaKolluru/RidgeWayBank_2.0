@@ -157,6 +157,11 @@ export interface Dispute {
     transactionDateIst: string;
     customerDecision: 'PENDING' | 'APPROVED_RECOGNISED' | 'REJECTED_DISPUTED';
     decidedAt?: string;
+    transactionRefId?: string;
+    merchantCategory?: string;
+    statedReason?: string;
+    cardInPossession?: CardPossession;
+    additionalDetails?: string;
   };
   fraudHandoffReason?: string;
   fraudTriageResult?: {

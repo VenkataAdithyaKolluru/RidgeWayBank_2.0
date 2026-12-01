@@ -1,23 +1,36 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
-  MapPin,
-  ShoppingBag,
-  ShieldCheck,
-  AlertCircle,
-  Sparkles,
-  Upload,
-  CheckCircle2,
-  Ban,
-  Building2,
-  Clock,
+  Bot,
+  Send,
+  Search,
   CreditCard,
-  Hash,
+  MapPin,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  Upload,
+  FileCheck2,
+  Sparkles,
+  ShieldCheck,
+  XCircle,
+  Loader2,
+  RotateCcw,
 } from 'lucide-react';
 import { useAppStore } from '../../state/useAppStore';
-import { IntakeSchema } from '../../services/disputeService';
 import { agentRunner } from '../../services/agentRunner';
 import { StatusBadge } from '../../components/StatusBadge';
 import { DisputeTimeline } from '../../components/DisputeTimeline';
+import {
+  CATEGORY_LABELS,
+  EVIDENCE_LABELS,
+  detectCustomerIntent,
+  formatDisputeStatusSummary,
+  formatTransactionTimeIst,
+  getMandatoryDocumentsForDispute,
+  inferDisputeCategory,
+  validateUploadedDocuments,
+  type CustomerWorkflowPhase,
+} from '../../services/customerAgentWorkflow';
 import type {
   CardPossession,
   DisputeCategory,
@@ -26,749 +39,934 @@ import type {
   Transaction,
 } from '../../domain/types';
 
+interface ChatMessage {
+  id: string;
+  sender: 'BOT' | 'CUSTOMER';
+  text: string;
+  timestamp: string;
+  widget?: 'TX_PICKER' | 'REASON_PICKER' | 'POSSESSION_PICKER' | 'DOC_UPLOADER' | 'VERIFICATION_SUMMARY';
+}
+
 export const CustomerPortalPage: React.FC = () => {
   const {
     currentUser,
     transactions,
     disputes,
-    merchants,
-    deflectByMerchantClarity,
-    attachClarityPacket,
-    respondToClarityPacket,
-    attachEvidenceToDispute,
-    raiseDispute,
     agents,
     rules,
-    upsertAgentRun,
     settings,
+    upsertAgentRun,
+    raiseDispute,
+    attachEvidenceToDispute,
+    attachClarityPacket,
+    respondToClarityPacket,
   } = useAppStore();
 
   const customerId = currentUser?.customerId ?? 'cust_001';
-  const myTransactions = transactions.filter((t) => t.customerId === customerId).slice(0, 8);
-  const myDisputes = disputes.filter((d) => d.customerId === customerId);
+  const myTransactions = useMemo(
+    () => transactions.filter((t) => t.customerId === customerId),
+    [transactions, customerId]
+  );
+  const myDisputes = useMemo(
+    () => disputes.filter((d) => d.customerId === customerId),
+    [disputes, customerId]
+  );
 
-  const [clarityTx, setClarityTx] = useState<Transaction | null>(null);
-  const [intakeOpen, setIntakeOpen] = useState(false);
-  const [bannerMsg, setBannerMsg] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'TX' | 'DISPUTES'>('TX');
+  // Simplified Dashboard view state
+  const [txSearch, setTxSearch] = useState('');
+  const [viewTab, setViewTab] = useState<'TRANSACTIONS' | 'DISPUTES'>('TRANSACTIONS');
 
-  // Form state
-  const [selectedMerchantId, setSelectedMerchantId] = useState(merchants[0]?.id ?? 'm_01');
-  const [amountInr, setAmountInr] = useState('2450');
-  const [transactionDate, setTransactionDate] = useState('2026-11-26');
-  const [category, setCategory] = useState<DisputeCategory>('UNRECOGNISED');
+  const filteredTransactions = useMemo(() => {
+    const q = txSearch.trim().toLowerCase();
+    if (!q) return myTransactions;
+    return myTransactions.filter(
+      (t) =>
+        t.merchantName.toLowerCase().includes(q) ||
+        t.rawDescriptor.toLowerCase().includes(q) ||
+        t.merchantCity.toLowerCase().includes(q) ||
+        t.id.toLowerCase().includes(q)
+    );
+  }, [myTransactions, txSearch]);
+
+  // Agentic Chatbot state
+  const [phase, setPhase] = useState<CustomerWorkflowPhase>('IDLE');
+  const [inputText, setInputText] = useState('');
+  const [isThinking, setIsThinking] = useState(false);
+  const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<DisputeCategory | null>(null);
+  const [statedReason, setStatedReason] = useState('');
   const [cardInPossession, setCardInPossession] = useState<CardPossession>('YES');
-  const [contactedMerchant, setContactedMerchant] = useState(false);
-  const [unrecognisedReason, setUnrecognisedReason] = useState('');
-  const [selectedTxId, setSelectedTxId] = useState<string | undefined>(undefined);
-  const [uploadedEvidence, setUploadedEvidence] = useState<EvidenceItem[]>([]);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [requiredEvidence, setRequiredEvidence] = useState<EvidenceType[]>([]);
+  const [reasonCodeInfo, setReasonCodeInfo] = useState<{ code: string; desc: string } | null>(null);
+  const [uploadedDocs, setUploadedDocs] = useState<EvidenceItem[]>([]);
+  const [docError, setDocError] = useState<string | null>(null);
+  const [activeAgentRunId, setActiveAgentRunId] = useState<string | undefined>(undefined);
 
-  const [raisingForTx, setRaisingForTx] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: 'msg_welcome',
+      sender: 'BOT',
+      text: `Hi ${currentUser?.name?.split(' ')[0] ?? 'there'}! I'm your Ridgeway Disputes AI Assistant. I can help you raise a dispute, validate supporting documents, verify merchant details, or check the status of an existing dispute.`,
+      timestamp: 'Now',
+    },
+  ]);
 
-  const handleOpenClarity = async (tx: Transaction) => {
-    setRaisingForTx(tx.id);
-    setBannerMsg(null);
-    try {
-      const created = raiseDispute({
-        customerId,
-        transactionId: tx.id,
-        merchantId: tx.merchantId,
-        amountInr: tx.amountInr,
-        transactionDate: tx.transactionDate,
-        category: 'UNRECOGNISED',
-        cardInPossession: 'YES',
-        contactedMerchant: false,
-        unrecognisedReason: `Customer flagged unrecognised charge (${tx.rawDescriptor})`,
-        intakeChannel: 'CUSTOMER_APP',
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  const appendMessage = (msg: Omit<ChatMessage, 'id' | 'timestamp'>) => {
+    setMessages((prev) => [
+      ...prev,
+      {
+        ...msg,
+        id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+      },
+    ]);
+    setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
+  };
+
+  const resetChatWorkflow = () => {
+    setPhase('IDLE');
+    setSelectedTx(null);
+    setSelectedCategory(null);
+    setStatedReason('');
+    setCardInPossession('YES');
+    setRequiredEvidence([]);
+    setReasonCodeInfo(null);
+    setUploadedDocs([]);
+    setDocError(null);
+    setActiveAgentRunId(undefined);
+    appendMessage({
+      sender: 'BOT',
+      text: 'Workflow reset. How can I help you today? You can ask to raise a dispute or check an existing dispute status.',
+    });
+  };
+
+  const startDisputeSelection = () => {
+    setPhase('SELECT_TRANSACTION');
+    appendMessage({
+      sender: 'BOT',
+      text: 'Sure — please select the transaction from your recent history below that you would like to dispute:',
+      widget: 'TX_PICKER',
+    });
+  };
+
+  const handleSelectTransaction = (tx: Transaction) => {
+    setSelectedTx(tx);
+    appendMessage({
+      sender: 'CUSTOMER',
+      text: `Selected ${tx.merchantName} — ₹${tx.amountInr.toLocaleString('en-IN')} (${tx.id})`,
+    });
+    setPhase('ASK_REASON');
+    appendMessage({
+      sender: 'BOT',
+      text: `Got it. Tell me why you are disputing **${tx.merchantName}** (₹${tx.amountInr.toLocaleString('en-IN')}), or choose a reason below:`,
+      widget: 'REASON_PICKER',
+    });
+  };
+
+  const proceedToDocumentStep = (
+    tx: Transaction,
+    category: DisputeCategory,
+    _reason: string,
+    possession: CardPossession
+  ) => {
+    const docPlan = getMandatoryDocumentsForDispute(tx, category, rules);
+    setRequiredEvidence(docPlan.requiredEvidence);
+    setReasonCodeInfo({ code: docPlan.reasonCode, desc: docPlan.reasonDescription });
+    setCardInPossession(possession);
+    setPhase('UPLOAD_DOCUMENTS');
+    setDocError(null);
+
+    appendMessage({
+      sender: 'BOT',
+      text: `Based on **${CATEGORY_LABELS[category]}** (${tx.network} rule ${docPlan.reasonCode}), the following supporting documents are **mandatory** before we proceed:\n${docPlan.requiredEvidence
+        .map((e) => `• ${EVIDENCE_LABELS[e]}`)
+        .join('\n')}\n\nPlease upload or attach all required documents below, then click **Validate & Continue**.`,
+      widget: 'DOC_UPLOADER',
+    });
+  };
+
+  const handleChooseCategory = (cat: DisputeCategory, customReason?: string) => {
+    if (!selectedTx) return;
+    const reasonText = customReason?.trim() || CATEGORY_LABELS[cat];
+    setSelectedCategory(cat);
+    setStatedReason(reasonText);
+    if (!customReason) {
+      appendMessage({ sender: 'CUSTOMER', text: CATEGORY_LABELS[cat] });
+    }
+
+    if (cat === 'UNRECOGNISED' || cat === 'FRAUD_UNAUTHORISED') {
+      setPhase('ASK_DETAILS');
+      appendMessage({
+        sender: 'BOT',
+        text: 'To determine the exact evidence and liability rules, is your physical card still in your possession?',
+        widget: 'POSSESSION_PICKER',
       });
+    } else {
+      proceedToDocumentStep(selectedTx, cat, reasonText, 'YES');
+    }
+  };
 
+  const handleChoosePossession = (possession: CardPossession) => {
+    if (!selectedTx || !selectedCategory) return;
+    appendMessage({
+      sender: 'CUSTOMER',
+      text:
+        possession === 'YES'
+          ? 'Yes, my card is in my possession'
+          : possession === 'NO'
+          ? 'No, my card is lost or stolen'
+          : 'Not sure',
+    });
+    proceedToDocumentStep(selectedTx, selectedCategory, statedReason, possession);
+  };
+
+  const handleRealFileUpload = (type: EvidenceType, file: File | null) => {
+    if (!file) return;
+    const isValidSize = file.size > 0;
+    const doc: EvidenceItem = {
+      id: `ev_cust_${Date.now()}_${type}`,
+      type,
+      name: file.name,
+      uploadedAt: settings.simulatedNowIso,
+      uploadedBy: customerId,
+      previewText: `Customer uploaded ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB) via AI Dispute Assistant.`,
+      verified: isValidSize,
+    };
+    setUploadedDocs((prev) => [...prev.filter((d) => d.type !== type), doc]);
+    setDocError(null);
+  };
+
+  const handleSyntheticDocAttach = (type: EvidenceType) => {
+    const doc: EvidenceItem = {
+      id: `ev_cust_${Date.now()}_${type}`,
+      type,
+      name: `${type.toLowerCase()}_verified_upload.pdf`,
+      uploadedAt: settings.simulatedNowIso,
+      uploadedBy: customerId,
+      previewText: `Validated ${EVIDENCE_LABELS[type]} submitted by ${currentUser?.name ?? 'Customer'}.`,
+      verified: true,
+    };
+    setUploadedDocs((prev) => [...prev.filter((d) => d.type !== type), doc]);
+    setDocError(null);
+  };
+
+  const handleValidateDocumentsAndSummarize = async () => {
+    if (!selectedTx || !selectedCategory) return;
+    const validation = validateUploadedDocuments(requiredEvidence, uploadedDocs);
+    if (!validation.valid) {
+      setDocError(validation.summary);
+      appendMessage({
+        sender: 'BOT',
+        text: `Document validation failed — we cannot proceed until all mandatory documents are provided.\n**${validation.summary}**\nPlease upload the missing/corrected document(s) above and retry.`,
+      });
+      return;
+    }
+
+    setDocError(null);
+    setIsThinking(true);
+    try {
       const clarityAgent = agents.find((a) => a.id === 'merchant_clarity_agent');
-      let runId: string | undefined;
       if (clarityAgent) {
+        const previewDispute = {
+          ...(disputes[0] ?? {}),
+          id: `preview_${selectedTx.id}`,
+          caseRef: 'PREVIEW',
+          customerId,
+          customerName: currentUser?.name ?? 'Customer',
+          transactionId: selectedTx.id,
+          tokenisedCard: selectedTx.tokenisedCard,
+          maskedPan: selectedTx.maskedPan,
+          network: selectedTx.network,
+          amountInr: selectedTx.amountInr,
+          transactionDate: selectedTx.transactionDate,
+          raisedAt: settings.simulatedNowIso,
+          merchantId: selectedTx.merchantId,
+          merchantName: selectedTx.merchantName,
+          merchantRegisteredName: selectedTx.merchantRegisteredName,
+          merchantBrandName: selectedTx.merchantBrandName,
+          merchantAddress: selectedTx.merchantAddress,
+          mcc: selectedTx.mcc,
+          terminalId: selectedTx.terminalId,
+          paymentChannel: selectedTx.paymentChannel,
+          merchantCity: selectedTx.merchantCity,
+          merchantCategory: selectedTx.merchantCategory,
+          rawDescriptor: selectedTx.rawDescriptor,
+          category: selectedCategory,
+          reasonCode: reasonCodeInfo?.code ?? 'PENDING',
+          reasonCodeDescription: reasonCodeInfo?.desc ?? 'Pending review',
+          state: 'RAISED' as const,
+          cardInPossession,
+          authMethod: selectedTx.authMethod,
+          contactedMerchant: false,
+          unrecognisedReason: statedReason,
+          evidence: uploadedDocs,
+          requiredEvidence,
+          missingEvidence: [],
+          rbiCompensationFlag: false,
+          intakeChannel: 'CUSTOMER_APP' as const,
+          notes: [],
+          timeline: [],
+        } as unknown as typeof disputes[number];
         const run = await agentRunner.runAgent({
           agent: clarityAgent,
-          dispute: created,
+          dispute: previewDispute,
           rules,
           settings,
           callbacks: { onUpdate: upsertAgentRun },
         });
-        runId = run.id;
+        setActiveAgentRunId(run.id);
       }
 
-      const txTimeIst = `${new Date(tx.transactionDate).toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-        timeZone: 'Asia/Kolkata',
-      })} IST`;
+      setPhase('VERIFICATION_SUMMARY');
+      appendMessage({
+        sender: 'BOT',
+        text: 'All mandatory documents are validated. Please review the complete **Dispute Verification Summary** below and confirm whether you recognize this transaction:',
+        widget: 'VERIFICATION_SUMMARY',
+      });
+    } finally {
+      setIsThinking(false);
+    }
+  };
 
+  const handleRecognitionDecision = (decision: 'RECOGNIZED' | 'NOT_RECOGNIZED') => {
+    if (!selectedTx || !selectedCategory) return;
+
+    const txTimeIst = formatTransactionTimeIst(selectedTx.transactionDate);
+    const packetBase = {
+      sentAt: settings.simulatedNowIso,
+      agentRunId: activeAgentRunId,
+      brandName: selectedTx.merchantBrandName ?? selectedTx.merchantName,
+      registeredName:
+        selectedTx.merchantRegisteredName ?? `${selectedTx.merchantName} Commerce Pvt. Ltd.`,
+      rawDescriptor: selectedTx.rawDescriptor,
+      address: selectedTx.merchantAddress ?? `${selectedTx.merchantCity}, India`,
+      mcc: selectedTx.mcc ?? '5999',
+      terminalId: selectedTx.terminalId ?? 'TID-ONLINE',
+      paymentChannel: selectedTx.paymentChannel ?? selectedTx.authMethod.replace(/_/g, ' '),
+      transactionDateIst: txTimeIst,
+      transactionRefId: selectedTx.id,
+      merchantCategory: selectedTx.merchantCategory,
+      statedReason,
+      cardInPossession,
+      additionalDetails: `Category: ${CATEGORY_LABELS[selectedCategory]} | Docs validated: ${uploadedDocs.length}`,
+    };
+
+    if (decision === 'RECOGNIZED') {
+      appendMessage({ sender: 'CUSTOMER', text: 'Recognized — I recognize this transaction.' });
+
+      const created = raiseDispute({
+        customerId,
+        transactionId: selectedTx.id,
+        merchantId: selectedTx.merchantId,
+        amountInr: selectedTx.amountInr,
+        transactionDate: selectedTx.transactionDate,
+        category: selectedCategory,
+        cardInPossession,
+        contactedMerchant: false,
+        unrecognisedReason: statedReason,
+        intakeChannel: 'CUSTOMER_APP',
+      });
+      uploadedDocs.forEach((doc) => attachEvidenceToDispute(created.id, doc));
       attachClarityPacket(created.id, {
-        sentAt: settings.simulatedNowIso,
-        agentRunId: runId,
-        brandName: tx.merchantBrandName ?? tx.merchantName,
-        registeredName: tx.merchantRegisteredName ?? `${tx.merchantName} Commerce Pvt. Ltd.`,
-        rawDescriptor: tx.rawDescriptor,
-        address: tx.merchantAddress ?? `${tx.merchantCity}, India`,
-        mcc: tx.mcc ?? '5999',
-        terminalId: tx.terminalId ?? 'TID-ONLINE',
-        paymentChannel: tx.paymentChannel ?? tx.authMethod.replace(/_/g, ' '),
-        transactionDateIst: txTimeIst,
+        ...packetBase,
         customerDecision: 'PENDING',
       });
+      respondToClarityPacket(created.id, 'APPROVED_RECOGNISED');
 
-      setActiveTab('DISPUTES');
-      setBannerMsg(
-        `Dispute ${created.caseRef} raised. Merchant Clarity Agent automatically sent full merchant verification details below for your approval or rejection.`
-      );
-    } finally {
-      setRaisingForTx(null);
-    }
-  };
-
-  const handleRecogniseNow = () => {
-    if (!clarityTx) return;
-    deflectByMerchantClarity(clarityTx);
-    setBannerMsg(
-      `Thanks! "${clarityTx.merchantName}" (${clarityTx.merchantCity}) marked as recognised. No dispute needed.`
-    );
-    setClarityTx(null);
-  };
-
-  const handleContinueDispute = () => {
-    if (!clarityTx) return;
-    setSelectedTxId(clarityTx.id);
-    setSelectedMerchantId(clarityTx.merchantId);
-    setAmountInr(String(clarityTx.amountInr));
-    setTransactionDate(clarityTx.transactionDate.slice(0, 10));
-    setClarityTx(null);
-    setIntakeOpen(true);
-  };
-
-  const handleFillSynthetic = () => {
-    const sampleTx = myTransactions[0];
-    if (sampleTx) {
-      setSelectedTxId(sampleTx.id);
-      setSelectedMerchantId(sampleTx.merchantId);
-      setAmountInr(String(sampleTx.amountInr));
-      setTransactionDate(sampleTx.transactionDate.slice(0, 10));
-    } else {
-      setAmountInr('3850');
-      setTransactionDate('2026-11-25');
-    }
-    setCategory('GOODS_NOT_RECEIVED');
-    setCardInPossession('YES');
-    setContactedMerchant(true);
-    setUnrecognisedReason('Order was never delivered and merchant stopped responding to emails.');
-    setFormError(null);
-  };
-
-  const handleAttachSyntheticDoc = (type: EvidenceType) => {
-    const doc: EvidenceItem = {
-      id: `ev_cust_${Date.now()}`,
-      type,
-      name: `${type.toLowerCase()}_synthetic.pdf`,
-      uploadedAt: settings.simulatedNowIso,
-      uploadedBy: customerId,
-      previewText: `Synthetic ${type} uploaded by customer (${currentUser?.name}).`,
-      verified: true,
-    };
-    setUploadedEvidence((prev) => [...prev, doc]);
-  };
-
-  const handleSubmitDispute = (e: React.FormEvent) => {
-    e.preventDefault();
-    const parsed = IntakeSchema.safeParse({
-      amountInr: Number(amountInr),
-      transactionDate,
-      merchantId: selectedMerchantId,
-      unrecognisedReason,
-      cardInPossession,
-      contactedMerchant,
-      category,
-    });
-    if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? 'Invalid input');
+      setPhase('COMPLETED');
+      appendMessage({
+        sender: 'BOT',
+        text:
+          selectedCategory === 'UNRECOGNISED' || selectedCategory === 'FRAUD_UNAUTHORISED'
+            ? `Thank you for confirming! **${selectedTx.merchantName}** (${created.caseRef}) has been marked as **Recognized & Deflected** and logged in Clarity Agent Hub—no unauthorized dispute escalation is needed.`
+            : `Got it—you recognize **${selectedTx.merchantName}**, so we won't escalate this as an unauthorized transaction (${created.caseRef} logged as Recognized). **Next steps:** For ${CATEGORY_LABELS[selectedCategory].toLowerCase()}, please retain your uploaded receipt/communication and allow 3–5 business days for merchant refund processing.`,
+      });
       return;
     }
+
+    // NOT_RECOGNIZED -> Automatically route to Dispute Operator workflow + Clarity Agent Hub
+    appendMessage({
+      sender: 'CUSTOMER',
+      text: 'Not Recognized — Please escalate this dispute for investigation.',
+    });
+
     const created = raiseDispute({
       customerId,
-      transactionId: selectedTxId,
-      merchantId: parsed.data.merchantId,
-      amountInr: parsed.data.amountInr,
-      transactionDate: new Date(parsed.data.transactionDate).toISOString(),
-      category: parsed.data.category,
-      cardInPossession: parsed.data.cardInPossession,
-      contactedMerchant: parsed.data.contactedMerchant,
-      unrecognisedReason: parsed.data.unrecognisedReason,
+      transactionId: selectedTx.id,
+      merchantId: selectedTx.merchantId,
+      amountInr: selectedTx.amountInr,
+      transactionDate: selectedTx.transactionDate,
+      category: selectedCategory,
+      cardInPossession,
+      contactedMerchant: false,
+      unrecognisedReason: statedReason,
       intakeChannel: 'CUSTOMER_APP',
-      evidence: uploadedEvidence,
     });
-    setIntakeOpen(false);
-    setUploadedEvidence([]);
-    setUnrecognisedReason('');
-    setFormError(null);
-    setActiveTab('DISPUTES');
-    setBannerMsg(`Dispute ${created.caseRef} raised! Track provisional credit & timeline below.`);
+    uploadedDocs.forEach((doc) => attachEvidenceToDispute(created.id, doc));
+    attachClarityPacket(created.id, {
+      ...packetBase,
+      customerDecision: 'PENDING',
+    });
+    respondToClarityPacket(created.id, 'REJECTED_DISPUTED');
+
+    setPhase('COMPLETED');
+    appendMessage({
+      sender: 'BOT',
+      text: `Dispute **${created.caseRef}** has been created and automatically routed to **Clarity Agent Hub** and the **Dispute Operator** queue with all transaction details, your responses, and ${uploadedDocs.length} validated document(s).`,
+    });
+  };
+
+  const handleSendChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = inputText.trim();
+    if (!raw || isThinking) return;
+    setInputText('');
+    appendMessage({ sender: 'CUSTOMER', text: raw });
+
+    setIsThinking(true);
+    try {
+      await new Promise((r) => setTimeout(r, 180));
+      const { intent, safeInput, blocked, blockReason } = detectCustomerIntent(raw);
+      if (blocked) {
+        appendMessage({ sender: 'BOT', text: blockReason ?? 'Input blocked by security guardrail.' });
+        return;
+      }
+
+      if (phase === 'ASK_REASON' && selectedTx) {
+        const inferred = inferDisputeCategory(safeInput);
+        if (inferred) {
+          handleChooseCategory(inferred, safeInput);
+        } else {
+          setStatedReason(safeInput);
+          appendMessage({
+            sender: 'BOT',
+            text: 'Thanks for the details. Please also select the closest dispute category below so I can verify the exact mandatory documents:',
+            widget: 'REASON_PICKER',
+          });
+        }
+        return;
+      }
+
+      if (phase === 'ASK_DETAILS' && selectedTx && selectedCategory) {
+        const lower = safeInput.toLowerCase();
+        const possession: CardPossession = /\b(no|lost|stolen|missing)\b/.test(lower)
+          ? 'NO'
+          : /\b(yes|have|with me|wallet)\b/.test(lower)
+          ? 'YES'
+          : 'NOT_SURE';
+        proceedToDocumentStep(selectedTx, selectedCategory, `${statedReason} — ${safeInput}`, possession);
+        return;
+      }
+
+      if (intent === 'CHECK_STATUS') {
+        appendMessage({ sender: 'BOT', text: formatDisputeStatusSummary(myDisputes, safeInput) });
+        return;
+      }
+
+      if (intent === 'RAISE_DISPUTE') {
+        startDisputeSelection();
+        return;
+      }
+
+      appendMessage({
+        sender: 'BOT',
+        text: 'I can help you **raise a new dispute** (with guided document validation and merchant verification) or **check the status** of an existing dispute. What would you like to do?',
+      });
+    } finally {
+      setIsThinking(false);
+    }
   };
 
   return (
-    <div className="max-w-xl mx-auto space-y-4 pb-8">
-      {/* Cardholder Header */}
-      <div className="rounded-xl bg-gradient-to-r from-slate-900 to-blue-950 text-white p-4 shadow-md flex items-center justify-between gap-3">
-        <div>
-          <div className="text-[11px] uppercase tracking-wider text-blue-200 font-semibold">
-            Ridgeway Cardholder Portal
-          </div>
-          <div className="text-base font-bold mt-0.5">{currentUser?.name ?? 'Cardholder'}</div>
-          <div className="text-xs text-slate-300 mt-0.5">
-            {myTransactions[0]?.network ?? 'VISA'} {myTransactions[0]?.maskedPan ?? '•••• 4821'} •{' '}
-            {myDisputes.length} active/past disputes
-          </div>
-        </div>
-        <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center">
-          <CreditCard className="w-5 h-5 text-blue-200" />
-        </div>
-      </div>
-
-      {/* Legal & Conduct Policy Banner */}
-      <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 flex items-start gap-2.5 text-xs text-amber-900">
-        <Ban className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-        <div>
-          <div className="font-semibold">Freeform Customer AI Chat Disabled</div>
-          <div className="text-amber-800 mt-0.5">
-            Freeform Customer AI Chat disabled per Legal and Conduct policy (2025 precedent). Use
-            guided structured intake and live status tracking below.
-          </div>
-        </div>
-      </div>
-
-      {bannerMsg && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{bannerMsg}</span>
-        </div>
-      )}
-
-      {/* Mobile Tabs */}
-      <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
-        <button
-          type="button"
-          onClick={() => setActiveTab('TX')}
-          className={`py-2 rounded-md text-xs font-semibold transition-colors ${
-            activeTab === 'TX'
-              ? 'bg-white text-blue-800 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          Recent Transactions ({myTransactions.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('DISPUTES')}
-          className={`py-2 rounded-md text-xs font-semibold transition-colors ${
-            activeTab === 'DISPUTES'
-              ? 'bg-white text-blue-800 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          My Disputes ({myDisputes.length})
-        </button>
-      </div>
-
-      {/* Merchant Clarity Gate Card */}
-      {clarityTx && (
-        <div className="rounded-xl border border-blue-200 bg-white p-5 space-y-4 shadow-lg">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-800 bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-full">
-              <Sparkles className="w-3 h-3" /> Merchant &amp; Transaction Clarity Gate
-            </span>
-            <span className="text-xs font-mono text-slate-500">{clarityTx.id}</span>
-          </div>
-
-          <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      {/* Left/Main Column: Simplified Customer Dashboard (Transaction History) */}
+      <div className="lg:col-span-7 space-y-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-blue-800 text-white flex items-center justify-center">
+              <CreditCard className="w-5 h-5" />
+            </div>
             <div>
-              <div className="text-xs font-medium text-slate-500">Brand Name</div>
-              <div className="text-lg font-bold text-slate-900 flex items-center gap-2 mt-0.5">
-                <ShoppingBag className="w-4 h-4 text-blue-800 shrink-0" />
-                {clarityTx.merchantBrandName ?? clarityTx.merchantName}
-              </div>
-              <div className="text-xs text-slate-500 mt-1">
-                Statement descriptor:{' '}
-                <span className="font-mono font-semibold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded">
-                  {clarityTx.rawDescriptor}
-                </span>
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="text-xs font-medium text-slate-500">Amount</div>
-              <div className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
-                ₹{clarityTx.amountInr.toLocaleString('en-IN')}
-              </div>
+              <h1 className="text-base font-bold text-slate-900">
+                Welcome back, {currentUser?.name ?? 'Cardholder'}
+              </h1>
+              <p className="text-xs text-slate-500">
+                {myTransactions.length} transactions on statement • Need help with a charge? Ask
+                the AI Assistant.
+              </p>
             </div>
           </div>
 
-          {/* Detailed Transaction & Merchant Metadata */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-3 space-y-1">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-blue-800" /> Registered Legal Name
-              </div>
-              <div className="font-semibold text-slate-900">
-                {clarityTx.merchantRegisteredName ?? `${clarityTx.merchantName} Commerce Pvt. Ltd.`}
-              </div>
-              <div className="text-slate-500">
-                {clarityTx.merchantCategory} • MCC {clarityTx.mcc ?? '5999'}
-              </div>
-            </div>
-
-            <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-3 space-y-1">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-blue-800" /> Date &amp; Time (IST)
-              </div>
-              <div className="font-semibold text-slate-900 tabular-nums">
-                {new Date(clarityTx.transactionDate).toLocaleString('en-IN', {
-                  day: '2-digit',
-                  month: 'short',
-                  year: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  hour12: true,
-                  timeZone: 'Asia/Kolkata',
-                })}{' '}
-                IST
-              </div>
-              <div className="text-slate-500">
-                {clarityTx.network} {clarityTx.maskedPan}
-              </div>
-            </div>
-
-            <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-3 space-y-1">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-blue-800" /> Merchant Address
-              </div>
-              <div className="font-medium text-slate-800">
-                {clarityTx.merchantAddress ?? `${clarityTx.merchantCity}, India`}
-              </div>
-            </div>
-
-            <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-3 space-y-1">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Auth &amp; Terminal
-              </div>
-              <div className="font-semibold text-slate-900">
-                {clarityTx.paymentChannel ?? clarityTx.authMethod.replace(/_/g, ' ')}
-              </div>
-              <div className="text-slate-500 font-mono flex items-center gap-1">
-                <Hash className="w-3 h-3" /> {clarityTx.terminalId ?? 'TID-ONLINE'} •{' '}
-                {clarityTx.authMethod.replace(/_/g, ' ')}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={handleRecogniseNow}
-              className="w-full py-2.5 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white transition-colors shadow-xs"
+              onClick={() => setViewTab('TRANSACTIONS')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                viewTab === 'TRANSACTIONS'
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
             >
-              I recognise this now
+              Transactions ({myTransactions.length})
             </button>
             <button
               type="button"
-              onClick={handleContinueDispute}
-              className="w-full py-2.5 px-3 rounded-lg bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 border border-slate-300 transition-colors"
+              onClick={() => setViewTab('DISPUTES')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                viewTab === 'DISPUTES'
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
             >
-              Still don&apos;t recognise, raise dispute
+              My Disputes ({myDisputes.length})
             </button>
           </div>
         </div>
-      )}
 
-      {/* Guided Structured Intake Form */}
-      {intakeOpen && (
-        <form
-          onSubmit={handleSubmitDispute}
-          className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900">Guided Dispute Intake</h2>
-            <button
-              type="button"
-              onClick={handleFillSynthetic}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200 text-xs font-medium"
-            >
-              <Sparkles className="w-3 h-3" /> Fill with synthetic data
-            </button>
-          </div>
-
-          <label className="block text-xs font-medium text-slate-700">
-            Merchant
-            <select
-              value={selectedMerchantId}
-              onChange={(e) => setSelectedMerchantId(e.target.value)}
-              className="mt-1 w-full rounded-md bg-slate-50 border border-slate-300 px-3 py-2 text-sm text-slate-900"
-            >
-              {merchants.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.tradingName} ({m.city})
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block text-xs font-medium text-slate-700">
-              Disputed Amount (₹)
-              <input
-                type="number"
-                value={amountInr}
-                onChange={(e) => setAmountInr(e.target.value)}
-                className="mt-1 w-full rounded-md bg-slate-50 border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                required
-              />
-            </label>
-            <label className="block text-xs font-medium text-slate-700">
-              Transaction Date
-              <input
-                type="date"
-                value={transactionDate}
-                onChange={(e) => setTransactionDate(e.target.value)}
-                className="mt-1 w-full rounded-md bg-slate-50 border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                required
-              />
-            </label>
-          </div>
-
-          <label className="block text-xs font-medium text-slate-700">
-            Dispute Category
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value as DisputeCategory)}
-              className="mt-1 w-full rounded-md bg-slate-50 border border-slate-300 px-3 py-2 text-sm text-slate-900"
-            >
-              <option value="UNRECOGNISED">Unrecognised Charge</option>
-              <option value="FRAUD_UNAUTHORISED">Unauthorised / Fraud</option>
-              <option value="DUPLICATE_CHARGE">Duplicate Charge</option>
-              <option value="GOODS_NOT_RECEIVED">Goods / Services Not Received</option>
-              <option value="DEFECTIVE_OR_NOT_AS_DESCRIBED">Defective / Not as Described</option>
-              <option value="SUBSCRIPTION_CANCELLED">Cancelled Subscription</option>
-            </select>
-          </label>
-
-          <div className="grid grid-cols-2 gap-2">
-            <label className="block text-xs font-medium text-slate-700">
-              Card still in possession?
-              <select
-                value={cardInPossession}
-                onChange={(e) => setCardInPossession(e.target.value as CardPossession)}
-                className="mt-1 w-full rounded-md bg-slate-50 border border-slate-300 px-3 py-2 text-sm text-slate-900"
-              >
-                <option value="YES">Yes</option>
-                <option value="NO">No</option>
-                <option value="NOT_SURE">Not sure</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-xs text-slate-700 pt-5">
-              <input
-                type="checkbox"
-                checked={contactedMerchant}
-                onChange={(e) => setContactedMerchant(e.target.checked)}
-                className="rounded border-slate-300"
-              />
-              Contacted merchant?
-            </label>
-          </div>
-
-          <label className="block text-xs font-medium text-slate-700">
-            Why do you dispute / not recognise this charge?
-            <textarea
-              rows={2}
-              value={unrecognisedReason}
-              onChange={(e) => setUnrecognisedReason(e.target.value)}
-              className="mt-1 w-full rounded-md bg-slate-50 border border-slate-300 px-3 py-2 text-sm text-slate-900"
-              placeholder="Describe briefly..."
-              required
-            />
-          </label>
-
-          <div className="space-y-1.5">
-            <div className="text-xs font-medium text-slate-700 flex items-center gap-1.5">
-              <Upload className="w-3.5 h-3.5 text-blue-800" /> Optional Evidence (Use synthetic
-              document)
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {(['RECEIPT', 'STATEMENT', 'DELIVERY_PROOF'] as EvidenceType[]).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => handleAttachSyntheticDoc(t)}
-                  className="px-2 py-1 rounded bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700 border border-slate-300"
-                >
-                  + {t.replace(/_/g, ' ')}
-                </button>
-              ))}
-            </div>
-            {uploadedEvidence.length > 0 && (
-              <div className="text-[11px] font-medium text-emerald-700">
-                Attached: {uploadedEvidence.map((e) => e.name).join(', ')}
+        {viewTab === 'TRANSACTIONS' ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-slate-900">Transaction History</h2>
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={txSearch}
+                  onChange={(e) => setTxSearch(e.target.value)}
+                  placeholder="Search merchant, city, or ID..."
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-800"
+                />
               </div>
+            </div>
+
+            <div className="divide-y divide-slate-100 max-h-[68vh] overflow-y-auto pr-1">
+              {filteredTransactions.map((tx) => (
+                <div
+                  key={tx.id}
+                  className="py-3 flex items-center justify-between gap-3 text-xs hover:bg-slate-50/70 rounded-lg px-2 transition-colors"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-semibold text-slate-900">
+                        {tx.merchantName}
+                      </span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                        {tx.network} • {tx.authMethod.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      {tx.merchantRegisteredName ?? tx.rawDescriptor} •{' '}
+                      <span className="inline-flex items-center gap-0.5">
+                        <MapPin className="w-3 h-3 inline" /> {tx.merchantCity}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {formatTransactionTimeIst(tx.transactionDate)}
+                      </span>
+                      <span className="font-mono">Ref: {tx.id}</span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-sm font-bold text-slate-900 tabular-nums">
+                      ₹{tx.amountInr.toLocaleString('en-IN')}
+                    </div>
+                    <div className="text-[10px] text-slate-400">INR</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3 max-h-[72vh] overflow-y-auto pr-1">
+            {myDisputes.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
+                No disputes on file. Use the AI Dispute Assistant on the right if you need to raise
+                a dispute.
+              </div>
+            ) : (
+              myDisputes.map((d) => (
+                <div
+                  key={d.id}
+                  className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 shadow-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-mono font-semibold text-blue-800">
+                        {d.caseRef}
+                      </span>
+                      <div className="text-sm font-bold text-slate-900">
+                        {d.merchantName} — ₹{d.amountInr.toLocaleString('en-IN')}
+                      </div>
+                    </div>
+                    <StatusBadge state={d.state} />
+                  </div>
+                  <div className="text-xs text-slate-600">{d.unrecognisedReason}</div>
+                  <DisputeTimeline dispute={d} />
+                </div>
+              ))
             )}
           </div>
+        )}
+      </div>
 
-          {formError && (
-            <div className="text-xs text-red-600 flex items-center gap-1">
-              <AlertCircle className="w-3.5 h-3.5" /> {formError}
+      {/* Right Column: Interactive Agentic AI Dispute Chatbot */}
+      <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white shadow-sm flex flex-col h-[78vh] lg:sticky lg:top-16 overflow-hidden">
+        {/* Chat Header */}
+        <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-800 text-white flex items-center justify-center">
+              <Bot className="w-4 h-4" />
             </div>
-          )}
-
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              className="flex-1 py-2.5 rounded-lg bg-blue-800 hover:bg-blue-900 text-xs font-semibold text-white"
-            >
-              Submit Guided Dispute
-            </button>
-            <button
-              type="button"
-              onClick={() => setIntakeOpen(false)}
-              className="px-4 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-
-      {activeTab === 'TX' && (
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Card Transactions</h2>
-            <button
-              type="button"
-              onClick={() => setIntakeOpen(true)}
-              className="text-xs text-blue-800 hover:text-blue-900 font-semibold"
-            >
-              + Raise New Dispute
-            </button>
-          </div>
-          {myTransactions.map((tx) => (
-            <div
-              key={tx.id}
-              className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2 shadow-xs"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="text-sm font-semibold text-slate-900">{tx.merchantName}</div>
-                  <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-blue-800" /> {tx.merchantCity}
-                    </span>
-                    <span>•</span>
-                    <span>{tx.merchantCategory}</span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-sm font-bold text-slate-900 tabular-nums">
-                    ₹{tx.amountInr.toLocaleString('en-IN')}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    {tx.authMethod.replace(/_/g, ' ')}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center justify-between pt-1.5 border-t border-slate-100">
-                <span className="text-[11px] text-slate-500 tabular-nums">
-                  {new Date(tx.transactionDate).toLocaleString('en-IN', {
-                    day: '2-digit',
-                    month: 'short',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: true,
-                    timeZone: 'Asia/Kolkata',
-                  })}{' '}
-                  IST • {tx.maskedPan}
+            <div>
+              <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                Agentic AI Dispute Assistant
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px]">
+                  <Sparkles className="w-2.5 h-2.5" /> Live
                 </span>
-                <button
-                  type="button"
-                  disabled={raisingForTx === tx.id}
-                  onClick={() => handleOpenClarity(tx)}
-                  className="px-2.5 py-1 rounded-md bg-blue-50 hover:bg-blue-100 disabled:opacity-50 text-xs font-semibold text-blue-800 transition-colors"
-                >
-                  {raisingForTx === tx.id ? 'Raising & Checking...' : "I don't recognise this"}
-                </button>
+              </div>
+              <div className="text-[11px] text-slate-500">
+                Phase: <span className="font-semibold">{phase.replace(/_/g, ' ')}</span>
               </div>
             </div>
-          ))}
+          </div>
+          <button
+            type="button"
+            onClick={resetChatWorkflow}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-[11px] font-medium text-slate-600"
+            title="Start a new conversation"
+          >
+            <RotateCcw className="w-3 h-3" /> New Chat
+          </button>
         </div>
-      )}
 
-      {activeTab === 'DISPUTES' && (
-        <div className="space-y-3">
-          {myDisputes.length === 0 ? (
-            <div className="rounded-lg border border-slate-200 bg-white text-center py-8 text-xs text-slate-500">
-              No disputes raised yet. Select a transaction to raise a dispute.
-            </div>
-          ) : (
-            myDisputes.map((d) => (
+        {/* Quick Intent Bar */}
+        {phase === 'IDLE' && (
+          <div className="px-3 py-2 border-b border-slate-100 bg-slate-50/60 flex flex-wrap gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={startDisputeSelection}
+              className="px-2.5 py-1 rounded-full bg-blue-800 hover:bg-blue-900 text-white text-[11px] font-semibold transition-colors"
+            >
+              + Raise a Dispute
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                appendMessage({ sender: 'CUSTOMER', text: 'Check my dispute status' });
+                appendMessage({
+                  sender: 'BOT',
+                  text: formatDisputeStatusSummary(myDisputes, 'status'),
+                });
+              }}
+              className="px-2.5 py-1 rounded-full bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium"
+            >
+              Check Dispute Status
+            </button>
+          </div>
+        )}
+
+        {/* Messages Feed */}
+        <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+          {messages.map((m) => (
+            <div
+              key={m.id}
+              className={`flex flex-col ${m.sender === 'CUSTOMER' ? 'items-end' : 'items-start'}`}
+            >
               <div
-                key={d.id}
-                className="rounded-lg border border-slate-200 bg-white p-4 space-y-3 shadow-xs"
+                className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line ${
+                  m.sender === 'CUSTOMER'
+                    ? 'bg-blue-800 text-white'
+                    : 'bg-slate-50 border border-slate-200 text-slate-800'
+                }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-bold text-slate-900">{d.caseRef}</div>
-                    <div className="text-xs text-slate-500 tabular-nums">
-                      {d.merchantName} • ₹{d.amountInr.toLocaleString('en-IN')}
-                    </div>
-                  </div>
-                  <StatusBadge state={d.state} />
+                {m.text}
+              </div>
+
+              {/* Interactive Inline Widgets */}
+              {m.sender === 'BOT' && m.widget === 'TX_PICKER' && phase === 'SELECT_TRANSACTION' && (
+                <div className="mt-2 w-full space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {myTransactions.map((tx) => (
+                    <button
+                      key={tx.id}
+                      type="button"
+                      onClick={() => handleSelectTransaction(tx)}
+                      className="w-full text-left rounded-lg border border-slate-200 bg-white hover:border-blue-600 hover:bg-blue-50/40 p-2.5 transition-colors flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 truncate">
+                          {tx.merchantName}
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate">
+                          {formatTransactionTimeIst(tx.transactionDate)} • {tx.merchantCity}
+                        </div>
+                      </div>
+                      <span className="font-bold text-blue-800 shrink-0 tabular-nums">
+                        ₹{tx.amountInr.toLocaleString('en-IN')}
+                      </span>
+                    </button>
+                  ))}
                 </div>
+              )}
 
-                {d.clarityPacket && (
-                  <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-800">
-                        <Sparkles className="w-3.5 h-3.5" /> Merchant Clarity Agent Verification
-                      </span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          d.clarityPacket.customerDecision === 'PENDING'
-                            ? 'bg-amber-100 text-amber-800'
-                            : d.clarityPacket.customerDecision === 'APPROVED_RECOGNISED'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : 'bg-red-100 text-red-800'
-                        }`}
+              {m.sender === 'BOT' && m.widget === 'REASON_PICKER' && phase === 'ASK_REASON' && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {(Object.keys(CATEGORY_LABELS) as DisputeCategory[]).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => handleChooseCategory(cat)}
+                      className="px-2.5 py-1 rounded-full bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-600 text-[11px] font-medium text-slate-700 transition-colors"
+                    >
+                      {CATEGORY_LABELS[cat]}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {m.sender === 'BOT' && m.widget === 'POSSESSION_PICKER' && phase === 'ASK_DETAILS' && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      ['YES', 'Yes — Card in Possession'],
+                      ['NO', 'No — Card Lost / Stolen'],
+                      ['NOT_SURE', 'Not Sure'],
+                    ] as [CardPossession, string][]
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => handleChoosePossession(val)}
+                      className="px-3 py-1.5 rounded-lg bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-600 text-[11px] font-semibold text-slate-800"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {m.sender === 'BOT' && m.widget === 'DOC_UPLOADER' && phase === 'UPLOAD_DOCUMENTS' && (
+                <div className="mt-2 w-full rounded-lg border border-slate-200 bg-white p-3 space-y-2.5 text-xs">
+                  {requiredEvidence.map((evType) => {
+                    const existing = uploadedDocs.find((d) => d.type === evType && d.verified);
+                    return (
+                      <div
+                        key={evType}
+                        className="rounded-md border border-slate-200 bg-slate-50 p-2 flex flex-wrap items-center justify-between gap-2"
                       >
-                        {d.clarityPacket.customerDecision.replace(/_/g, ' ')}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      <div className="bg-white rounded-lg border border-slate-200/80 p-2.5">
-                        <div className="text-[10px] font-semibold uppercase text-slate-500">
-                          Brand &amp; Registered Name
-                        </div>
-                        <div className="font-bold text-slate-900 mt-0.5">
-                          {d.clarityPacket.brandName}
-                        </div>
-                        <div className="text-slate-600">{d.clarityPacket.registeredName}</div>
-                        <div className="text-[11px] font-mono text-slate-500 mt-0.5">
-                          Descriptor: {d.clarityPacket.rawDescriptor}
-                        </div>
-                      </div>
-                      <div className="bg-white rounded-lg border border-slate-200/80 p-2.5">
-                        <div className="text-[10px] font-semibold uppercase text-slate-500">
-                          Time, Address &amp; Channel
-                        </div>
-                        <div className="font-semibold text-slate-900 mt-0.5">
-                          {d.clarityPacket.transactionDateIst}
-                        </div>
-                        <div className="text-slate-600">{d.clarityPacket.address}</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          {d.clarityPacket.paymentChannel} • MCC {d.clarityPacket.mcc} •{' '}
-                          {d.clarityPacket.terminalId}
-                        </div>
-                      </div>
-                    </div>
-
-                    {d.clarityPacket.customerDecision === 'PENDING' && (
-                      <div className="space-y-2.5">
-                        {d.requiredEvidence.some(
-                          (req) => !d.evidence.some((e) => e.type === req)
-                        ) && (
-                          <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div className="text-amber-900">
-                              <span className="font-semibold">Documentation Needed:</span>{' '}
-                              {d.requiredEvidence
-                                .filter((req) => !d.evidence.some((e) => e.type === req))
-                                .join(', ')}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const missingType =
-                                  d.requiredEvidence.find(
-                                    (req) => !d.evidence.some((e) => e.type === req)
-                                  ) ?? 'RECEIPT';
-                                attachEvidenceToDispute(d.id, {
-                                  id: `ev_cust_notif_${Date.now()}`,
-                                  type: missingType,
-                                  name: `synthetic_${missingType.toLowerCase()}.pdf`,
-                                  uploadedAt: settings.simulatedNowIso,
-                                  uploadedBy: currentUser?.name ?? 'Customer',
-                                  previewText: `Synthetic ${missingType} uploaded via Customer Clarity Notification`,
-                                  verified: true,
-                                });
-                                setBannerMsg(
-                                  `Uploaded synthetic ${missingType} document for ${d.caseRef}.`
-                                );
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-700 hover:bg-amber-800 text-white text-[11px] font-semibold"
-                            >
-                              <Upload className="w-3 h-3" /> Upload Synthetic Document
-                            </button>
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-800 flex items-center gap-1.5">
+                            {existing ? (
+                              <FileCheck2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            ) : (
+                              <Upload className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            )}
+                            {EVIDENCE_LABELS[evType]}
                           </div>
-                        )}
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {existing && (
+                            <div className="text-[11px] text-emerald-700 truncate">
+                              Uploaded: {existing.name}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <label className="cursor-pointer px-2 py-1 rounded bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-medium text-slate-700">
+                            Upload File
+                            <input
+                              type="file"
+                              className="hidden"
+                              onChange={(e) =>
+                                handleRealFileUpload(evType, e.target.files?.[0] ?? null)
+                              }
+                            />
+                          </label>
                           <button
                             type="button"
-                            onClick={() => {
-                              respondToClarityPacket(d.id, 'APPROVED_RECOGNISED');
-                              setBannerMsg(
-                                `Payment at ${d.clarityPacket!.brandName} approved as recognised. ${d.caseRef} closed (DEFLECTED_BY_MERCHANT_CLARITY).`
-                              );
-                            }}
-                            className="py-2 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white"
+                            onClick={() => handleSyntheticDocAttach(evType)}
+                            className="px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[11px] font-medium text-blue-800"
                           >
-                            I Recognise &amp; Approve Payment
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              respondToClarityPacket(d.id, 'REJECTED_DISPUTED');
-                              setBannerMsg(
-                                `Dispute ${d.caseRef} confirmed and moved forward to Auto-Intake & Dispute Analyst.`
-                              );
-                            }}
-                            className="py-2 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-semibold text-white"
-                          >
-                            I Reject — Move Dispute Forward
+                            + Sample
                           </button>
                         </div>
                       </div>
+                    );
+                  })}
+
+                  {docError && (
+                    <div className="rounded-md bg-red-50 border border-red-200 px-2.5 py-1.5 text-[11px] text-red-700 flex items-start gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{docError}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isThinking}
+                    onClick={handleValidateDocumentsAndSummarize}
+                    className="w-full py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-50 text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                  >
+                    {isThinking ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Validating &amp; Running
+                        Clarity Agent...
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-3.5 h-3.5" /> Validate &amp; Continue
+                      </>
                     )}
+                  </button>
+                </div>
+              )}
+
+              {m.sender === 'BOT' &&
+                m.widget === 'VERIFICATION_SUMMARY' &&
+                phase === 'VERIFICATION_SUMMARY' &&
+                selectedTx &&
+                selectedCategory && (
+                  <div className="mt-2 w-full rounded-xl border border-blue-200 bg-white p-3.5 space-y-3 text-xs shadow-xs">
+                    <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-blue-800" />
+                      Dispute Verification Summary
+                    </div>
+
+                    <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5 space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Transaction Details
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                        <div>
+                          <span className="text-slate-500">Brand Name:</span>{' '}
+                          <strong className="text-slate-900">
+                            {selectedTx.merchantBrandName ?? selectedTx.merchantName}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Registered Name:</span>{' '}
+                          <strong className="text-slate-900">
+                            {selectedTx.merchantRegisteredName ?? selectedTx.rawDescriptor}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Amount:</span>{' '}
+                          <strong className="text-slate-900">
+                            ₹{selectedTx.amountInr.toLocaleString('en-IN')} INR
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Date &amp; Time:</span>{' '}
+                          <strong className="text-slate-900">
+                            {formatTransactionTimeIst(selectedTx.transactionDate)}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Location:</span>{' '}
+                          <strong className="text-slate-900">
+                            {selectedTx.merchantAddress ?? selectedTx.merchantCity}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Ref ID:</span>{' '}
+                          <strong className="font-mono text-slate-900">{selectedTx.id}</strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Category / MCC:</span>{' '}
+                          <strong className="text-slate-900">
+                            {selectedTx.merchantCategory} ({selectedTx.mcc ?? '5999'})
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Channel:</span>{' '}
+                          <strong className="text-slate-900">
+                            {selectedTx.paymentChannel ?? selectedTx.authMethod.replace(/_/g, ' ')}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5 space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Dispute &amp; Document Details
+                      </div>
+                      <div className="text-[11px] text-slate-700 space-y-0.5">
+                        <div>
+                          <strong>Category:</strong> {CATEGORY_LABELS[selectedCategory]}
+                        </div>
+                        <div>
+                          <strong>Stated Reason:</strong> {statedReason}
+                        </div>
+                        <div>
+                          <strong>Card in Possession:</strong> {cardInPossession}
+                        </div>
+                        <div>
+                          <strong>Uploaded Documents ({uploadedDocs.length}):</strong>{' '}
+                          {uploadedDocs.map((d) => d.name).join(', ')}
+                        </div>
+                        <div className="text-emerald-700 font-semibold">
+                          Document Status: All Mandatory Documents Validated ✓
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-1 space-y-2">
+                      <div className="font-semibold text-slate-900">
+                        Do you recognize this transaction?
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleRecognitionDecision('RECOGNIZED')}
+                          className="py-2 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs flex items-center justify-center gap-1.5"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Recognized
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRecognitionDecision('NOT_RECOGNIZED')}
+                          className="py-2 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-xs flex items-center justify-center gap-1.5"
+                        >
+                          <XCircle className="w-3.5 h-3.5" /> Not Recognized
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 )}
+            </div>
+          ))}
 
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
-                  <span className="tabular-nums">
-                    Follow-ups logged: {d.repeatContactCount ?? 0}
-                  </span>
-                  {d.state !== 'CLOSED' && d.state !== 'DEFLECTED_BY_MERCHANT_CLARITY' && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        useAppStore
-                          .getState()
-                          .logRepeatContact(d.id, 'PORTAL', 'Customer requested status update')
-                      }
-                      className="text-blue-800 hover:text-blue-900 font-semibold"
-                    >
-                      Request Status Update
-                    </button>
-                  )}
-                </div>
-                <DisputeTimeline dispute={d} />
-              </div>
-            ))
+          {isThinking && (
+            <div className="flex items-center gap-2 text-xs text-slate-500 px-2">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-800" />
+              Agent is analyzing your request...
+            </div>
           )}
+          <div ref={chatEndRef} />
         </div>
-      )}
+
+        {/* Chat Input */}
+        <form
+          onSubmit={handleSendChat}
+          className="p-3 border-t border-slate-200 bg-white flex items-center gap-2 shrink-0"
+        >
+          <input
+            type="text"
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            placeholder="Ask to raise a dispute or check status..."
+            className="flex-1 rounded-lg bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-800"
+          />
+          <button
+            type="submit"
+            disabled={!inputText.trim() || isThinking}
+            className="px-3.5 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-40 text-xs font-semibold text-white inline-flex items-center gap-1.5"
+          >
+            <Send className="w-3.5 h-3.5" /> Send
+          </button>
+        </form>
+      </div>
     </div>
   );
 };
