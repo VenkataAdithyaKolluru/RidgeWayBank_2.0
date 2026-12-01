@@ -336,6 +336,78 @@ export const GovernanceDashboardPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Stakeholder Discovery & Assumptions */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Stakeholder Discovery &amp; Assumptions
+            </h2>
+            <p className="text-xs text-slate-500">
+              Transparent provenance distinguishing case-brief/desk research from unvalidated
+              assumptions (no live stakeholder interviews were conducted for this prototype).
+            </p>
+          </div>
+          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+            Actual Interviews: 0 (Synthetic Prototype)
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1.5">
+            <div className="font-semibold text-slate-900">Stakeholder Requirements Mapped</div>
+            <ul className="space-y-1 text-slate-600 list-disc pl-4">
+              <li>
+                <strong>Operations:</strong> Missed deadlines require automated tracking and
+                escalation.
+              </li>
+              <li>
+                <strong>Legal &amp; Conduct:</strong> Customer communications require approved
+                locked templates (no freeform AI chat).
+              </li>
+              <li>
+                <strong>Fraud Risk:</strong> Suspicious disputes require a separate{' '}
+                <span className="font-mono">FRAUD_HANDOFF</span> escalation workflow.
+              </li>
+              <li>
+                <strong>Frontline Staff:</strong> Merchant descriptions should help customers
+                recognize transactions before raising a dispute.
+              </li>
+            </ul>
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
+            <div>
+              <div className="font-semibold text-slate-900">
+                1. Actual Stakeholder Feedback
+              </div>
+              <p className="text-slate-600 mt-0.5">
+                None collected. All personas and workflows are modeled without live banking
+                interviews.
+              </p>
+            </div>
+            <div>
+              <div className="font-semibold text-slate-900">
+                2. Desk Research &amp; Case-Brief Requirements
+              </div>
+              <p className="text-slate-600 mt-0.5">
+                RBI T+10 / T+90 &amp; 3-day zero-liability rules, 17:00 IST cut-offs, ~9% missed
+                deadlines (₹19 Cr/yr), ~31% unrecognised descriptors, and ~22% reason-code loss.
+              </p>
+            </div>
+            <div>
+              <div className="font-semibold text-slate-900">
+                3. Proposed Assumptions Requiring Validation
+              </div>
+              <p className="text-slate-600 mt-0.5">
+                &lt; ₹5,000 single-analyst provisional credit tier, 90% Critic confidence
+                auto-routing gate, and 30–42% clarity deflection rate.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Locked Template Status */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
         <div className="flex items-center justify-between">

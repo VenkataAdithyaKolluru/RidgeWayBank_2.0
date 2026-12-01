@@ -35,11 +35,11 @@ export const BacktestPage: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <FlaskConical className="w-5 h-5 text-blue-800" />
-            Reason-Code AI Evaluation &amp; Backtest
+            Synthetic Evaluation &ndash; Deterministic Reasoning Engine (24 Cases)
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Independent 24-case evaluation dataset (with edge-case failures, accuracy, precision,
-            and recall) plus the 60-case historical rule-alignment benchmark.
+            Prototype evaluation against 24 curated synthetic cases (with edge-case failures,
+            accuracy, precision, and recall) plus the 60-case historical rule-alignment benchmark.
           </p>
         </div>
 
@@ -85,6 +85,35 @@ export const BacktestPage: React.FC = () => {
 
       {tab === 'INDEPENDENT' ? (
         <div className="space-y-5">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-slate-500">Dataset</div>
+              <div className="font-semibold text-slate-900 mt-0.5">Synthetic</div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-slate-500">
+                Evaluation Cases
+              </div>
+              <div className="font-semibold text-slate-900 mt-0.5 tabular-nums">24</div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-slate-500">Engine</div>
+              <div className="font-semibold text-slate-900 mt-0.5">Deterministic</div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wider text-slate-500">
+                Live LLM Inference
+              </div>
+              <div className="font-semibold text-amber-800 mt-0.5">Not connected</div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 col-span-2 sm:col-span-1">
+              <div className="text-[10px] uppercase tracking-wider text-slate-500">Results</div>
+              <div className="font-semibold text-slate-900 mt-0.5">
+                Prototype evaluation, not production
+              </div>
+            </div>
+          </div>
+
           <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3.5 flex items-start gap-2.5 text-xs text-blue-900">
             <Info className="w-4 h-4 text-blue-800 shrink-0 mt-0.5" />
             <span>{evalCard.datasetNote}</span>

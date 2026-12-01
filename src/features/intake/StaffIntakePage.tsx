@@ -354,7 +354,7 @@ export const StaffIntakePage: React.FC = () => {
                 onClick={handleSendMissingInfoTemplate}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white"
               >
-                <Send className="w-3.5 h-3.5" /> Send Approved Missing-Info Checklist
+                <Send className="w-3.5 h-3.5" /> Generate Missing-Info Communication Preview
               </button>
             )}
           </div>

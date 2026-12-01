@@ -35,7 +35,7 @@ export const FraudHandoffPage: React.FC = () => {
       fraudHandoffReason: note,
     });
     setNoteInput('');
-    setNotice(`Confirmed fraud escalation & logged investigation note on ${selected.caseRef}.`);
+    setNotice(`Fraud Handoff Prepared for ${selected.caseRef} (simulated Fraud Risk integration).`);
   };
 
   const handleReturnToDisputeQueue = () => {
@@ -216,7 +216,7 @@ export const FraudHandoffPage: React.FC = () => {
                     onClick={handleConfirmFraud}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-semibold text-white"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Confirm Fraud &amp; Escalate
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Prepare Fraud Handoff
                   </button>
                   <button
                     type="button"

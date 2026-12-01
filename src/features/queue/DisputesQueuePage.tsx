@@ -912,7 +912,7 @@ export const DisputesQueuePage: React.FC = () => {
                     variant="ghost"
                     icon={<Send className="w-3.5 h-3.5 text-blue-800" />}
                   >
-                    Send Locked Missing-Info Checklist
+                    Generate Missing-Info Communication Preview
                   </ActionBtn>
                 )}
 
@@ -1168,7 +1168,7 @@ export const DisputesQueuePage: React.FC = () => {
                       variant="primary"
                       icon={<Send className="w-3.5 h-3.5" />}
                     >
-                      Send Locked Customer Letter
+                      Generate Locked Communication Preview
                     </ActionBtn>
                   )}
                   {selected.state === 'CUSTOMER_LETTER_SENT' && (
