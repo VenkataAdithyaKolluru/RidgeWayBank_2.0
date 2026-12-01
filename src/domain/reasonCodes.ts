@@ -285,3 +285,92 @@ export function evaluateIndependentDataset(rules: NetworkRule[]): IndependentEva
     correctExamples,
   };
 }
+
+/**
+ * Low-risk / non-problematic network reason codes eligible for autonomous
+ * Critic-orchestrated routing straight to the Daily Batch Exporter when
+ * all agent/Critic confidence scores exceed 90% and amount < ₹40,000.
+ */
+export const AUTO_BATCH_ELIGIBLE_REASON_CODES = new Set<string>([
+  // Duplicate Charge
+  '12.6',
+  '4834',
+  'RP-201',
+  'P08',
+  // Cancelled Subscription / Recurring
+  '13.2',
+  '4841',
+  'RP-303',
+  'C04',
+  // ATM / Cash Dispense Error
+  '11.1',
+  '4834-ATM',
+  'RP-401',
+  'A01',
+  // Goods Not Received
+  '13.1',
+  '4855',
+  'RP-301',
+  'C08',
+  // Defective / Not as Described
+  '13.3',
+  '4853',
+  'RP-302',
+  'C31',
+]);
+
+export function isAutoBatchEligibleReasonCode(reasonCode: string): boolean {
+  return AUTO_BATCH_ELIGIBLE_REASON_CODES.has(reasonCode.trim().toUpperCase());
+}
+
+export type Phase2RoutingDecision =
+  | 'AUTO_BATCH'
+  | 'APPROVAL_REQUIRED_REASON_CODE'
+  | 'APPROVAL_REQUIRED_HIGH_VALUE'
+  | 'REVIEW_LOW_CONFIDENCE';
+
+export interface Phase2RoutingResult {
+  decision: Phase2RoutingDecision;
+  autoBatchEligibleReasonCode: boolean;
+  summary: string;
+}
+
+export function evaluatePhase2CriticRouting(params: {
+  allScoresAbove90: boolean;
+  amountInr: number;
+  reasonCode: string;
+}): Phase2RoutingResult {
+  const { allScoresAbove90, amountInr, reasonCode } = params;
+  const eligibleCode = isAutoBatchEligibleReasonCode(reasonCode);
+
+  if (!allScoresAbove90) {
+    return {
+      decision: 'REVIEW_LOW_CONFIDENCE',
+      autoBatchEligibleReasonCode: eligibleCode,
+      summary:
+        'Critic Orchestrator: One or more agent scores ≤90% — held in Review Queue for human inspection.',
+    };
+  }
+
+  if (amountInr >= 40000) {
+    return {
+      decision: 'APPROVAL_REQUIRED_HIGH_VALUE',
+      autoBatchEligibleReasonCode: eligibleCode,
+      summary: `Critic Orchestrator: All scores >90%, amount ₹${amountInr.toLocaleString('en-IN')} ≥ ₹40,000 — requires Ops Governance Approver sign-off.`,
+    };
+  }
+
+  if (!eligibleCode) {
+    return {
+      decision: 'APPROVAL_REQUIRED_REASON_CODE',
+      autoBatchEligibleReasonCode: false,
+      summary: `Critic Orchestrator: All 4 agent scores >90% & pre-packaged by agents, but Reason Code ${reasonCode} requires approval before Daily Batch Export.`,
+    };
+  }
+
+  return {
+    decision: 'AUTO_BATCH',
+    autoBatchEligibleReasonCode: true,
+    summary: `Critic Orchestrator: All 4 agent scores >90%, Reason Code ${reasonCode} is auto-batch eligible & amount ₹${amountInr.toLocaleString('en-IN')} < ₹40,000 — automatically sent to Daily Batch Exporter.`,
+  };
+}

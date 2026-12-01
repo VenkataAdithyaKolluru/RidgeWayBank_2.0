@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   evaluateIndependentDataset,
+  evaluatePhase2CriticRouting,
+  isAutoBatchEligibleReasonCode,
   scoreBacktest,
   suggestReasonCodeForDispute,
 } from './reasonCodes';
@@ -90,5 +92,41 @@ describe('Reason-Code Scoring & Backtest', () => {
     expect(evalRes.accuracyPct).toBeGreaterThan(0);
     expect(evalRes.macroPrecisionPct).toBeGreaterThan(0);
     expect(evalRes.macroRecallPct).toBeGreaterThan(0);
+  });
+
+  it('auto-routes >90% low-risk reason codes to Daily Batch Exporter and holds Fraud/Unrecognised for approval', () => {
+    expect(isAutoBatchEligibleReasonCode('12.6')).toBe(true);
+    expect(isAutoBatchEligibleReasonCode('13.1')).toBe(true);
+    expect(isAutoBatchEligibleReasonCode('RP-303')).toBe(true);
+    expect(isAutoBatchEligibleReasonCode('10.4')).toBe(false);
+    expect(isAutoBatchEligibleReasonCode('4863')).toBe(false);
+
+    const autoBatch = evaluatePhase2CriticRouting({
+      allScoresAbove90: true,
+      amountInr: 12000,
+      reasonCode: '12.6',
+    });
+    expect(autoBatch.decision).toBe('AUTO_BATCH');
+
+    const gatedFraud = evaluatePhase2CriticRouting({
+      allScoresAbove90: true,
+      amountInr: 12000,
+      reasonCode: '10.4',
+    });
+    expect(gatedFraud.decision).toBe('APPROVAL_REQUIRED_REASON_CODE');
+
+    const lowConf = evaluatePhase2CriticRouting({
+      allScoresAbove90: false,
+      amountInr: 12000,
+      reasonCode: '12.6',
+    });
+    expect(lowConf.decision).toBe('REVIEW_LOW_CONFIDENCE');
+
+    const highValue = evaluatePhase2CriticRouting({
+      allScoresAbove90: true,
+      amountInr: 45000,
+      reasonCode: '12.6',
+    });
+    expect(highValue.decision).toBe('APPROVAL_REQUIRED_HIGH_VALUE');
   });
 });

@@ -13,7 +13,12 @@ import {
 import { useAppStore } from '../../state/useAppStore';
 import { agentRunner } from '../../services/agentRunner';
 import { disputeService } from '../../services/disputeService';
-import { suggestReasonCodeForDispute } from '../../domain/reasonCodes';
+import {
+  evaluatePhase2CriticRouting,
+  isAutoBatchEligibleReasonCode,
+  suggestReasonCodeForDispute,
+  type Phase2RoutingDecision,
+} from '../../domain/reasonCodes';
 import { getMissingEvidence } from '../../domain/stateMachine';
 import { DisputeTimeline } from '../../components/DisputeTimeline';
 import { DualClockCard } from '../../components/DualClockCard';
@@ -55,10 +60,12 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
   const [s4, setS4] = useState<StageState>({ status: 'IDLE' });
   const [runningAll, setRunningAll] = useState(false);
   const [criticDecisionNote, setCriticDecisionNote] = useState<string | null>(null);
+  const [routingDecision, setRoutingDecision] = useState<Phase2RoutingDecision | null>(null);
 
   const runPipelineForDispute = async () => {
     setRunningAll(true);
     setCriticDecisionNote(null);
+    setRoutingDecision(null);
     setS1({ status: 'RUNNING', summary: 'Critic dispatching Merchant Clarity Agent...' });
     setS2({ status: 'IDLE' });
     setS3({ status: 'IDLE' });
@@ -159,11 +166,19 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
     });
 
     // Critic Orchestrator Auto-Routing Rule:
-    // If ALL stage scores > 90% AND amount < ₹40,000 -> automatically send to Ops Governance Batch Queue
+    // If ALL stage scores > 90%, amount < ₹40,000, AND reason code is auto-batch eligible
+    // -> automatically send to Daily Batch Exporter.
+    // Remaining reason codes (e.g. Fraud / Unrecognised) are pre-packaged by agents & held for approval.
     const allAbove90 = c1 > 0.9 && evConf > 0.9 && txConf > 0.9 && rcConf > 0.9;
+    const routing = evaluatePhase2CriticRouting({
+      allScoresAbove90: allAbove90,
+      amountInr: dispute.amountInr,
+      reasonCode: sug.reasonCode,
+    });
+    setRoutingDecision(routing.decision);
+
     if (
-      allAbove90 &&
-      dispute.amountInr < 40000 &&
+      routing.decision === 'AUTO_BATCH' &&
       (dispute.state === 'RAISED' || dispute.state === 'CATEGORISED')
     ) {
       try {
@@ -177,7 +192,7 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
         transitionDisputeState(
           dispute.id,
           'PROVISIONAL_CREDIT_DECISION',
-          'Critic Orchestrator: auto-verified (<₹40,000 & all >90%)'
+          `Critic Orchestrator: auto-verified (<₹40,000, all >90%, Reason ${sug.reasonCode})`
         );
         transitionDisputeState(
           dispute.id,
@@ -192,25 +207,17 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
         transitionDisputeState(
           dispute.id,
           'QUEUED_FOR_DAILY_BATCH',
-          'Critic Orchestrator: auto-routed (<₹40,000 & all >90%) to Ops Governance Batch Queue'
+          `Critic Orchestrator: auto-routed Reason ${sug.reasonCode} (<₹40,000 & all >90%) to Daily Batch Exporter`
         );
-        setCriticDecisionNote(
-          `Critic Orchestrator: All 4 agent scores >90% & amount ₹${dispute.amountInr.toLocaleString('en-IN')} < ₹40,000 — automatically sent to Batch Queue.`
-        );
+        setCriticDecisionNote(routing.summary);
         onAutoSentToBatch?.(dispute.id);
       } catch {
         setCriticDecisionNote(
-          'Critic Orchestrator: Eligible for batch, awaiting operator confirmation.'
+          'Critic Orchestrator: Eligible for Daily Batch Exporter, awaiting operator confirmation.'
         );
       }
-    } else if (!allAbove90) {
-      setCriticDecisionNote(
-        'Critic Orchestrator: One or more agent scores ≤90% — held in Review Queue for human inspection.'
-      );
     } else {
-      setCriticDecisionNote(
-        `Critic Orchestrator: All scores >90%, amount ₹${dispute.amountInr.toLocaleString('en-IN')} ≥ ₹40,000 — requires Ops Governance Approver review.`
-      );
+      setCriticDecisionNote(routing.summary);
     }
 
     setRunningAll(false);
@@ -265,6 +272,39 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
     onForwardedToSupervisor(dispute.id);
   };
 
+  const handleApproveToBatch = () => {
+    if (dispute.state === 'RAISED') {
+      transitionDisputeState(
+        dispute.id,
+        'CATEGORISED',
+        'Operator approved agent-packaged case'
+      );
+    }
+    if (dispute.state === 'RAISED' || dispute.state === 'CATEGORISED') {
+      transitionDisputeState(
+        dispute.id,
+        'PROVISIONAL_CREDIT_DECISION',
+        'Operator approved gated reason code after agent verification'
+      );
+    }
+    transitionDisputeState(
+      dispute.id,
+      'EVIDENCE_GATHERING',
+      'Mandatory evidence verified by Evidence Agent'
+    );
+    transitionDisputeState(
+      dispute.id,
+      'READY_TO_FILE',
+      'Ready for network filing'
+    );
+    transitionDisputeState(
+      dispute.id,
+      'QUEUED_FOR_DAILY_BATCH',
+      'Approved by Operator after 4-stage Critic verification & sent to Daily Batch Exporter'
+    );
+    onAutoSentToBatch?.(dispute.id);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -283,8 +323,26 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
       </div>
 
       {criticDecisionNote && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-medium text-blue-900 flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-blue-800 shrink-0" />
+        <div
+          className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium flex items-center gap-2 ${
+            routingDecision === 'AUTO_BATCH'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : routingDecision === 'APPROVAL_REQUIRED_REASON_CODE' ||
+                routingDecision === 'APPROVAL_REQUIRED_HIGH_VALUE'
+              ? 'border-amber-200 bg-amber-50 text-amber-900'
+              : 'border-blue-200 bg-blue-50 text-blue-900'
+          }`}
+        >
+          <Sparkles
+            className={`w-4 h-4 shrink-0 ${
+              routingDecision === 'AUTO_BATCH'
+                ? 'text-emerald-700'
+                : routingDecision === 'APPROVAL_REQUIRED_REASON_CODE' ||
+                  routingDecision === 'APPROVAL_REQUIRED_HIGH_VALUE'
+                ? 'text-amber-700'
+                : 'text-blue-800'
+            }`}
+          />
           <span>{criticDecisionNote}</span>
         </div>
       )}
@@ -431,9 +489,22 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] bg-white border border-blue-100 rounded-lg p-2.5">
               <div>
                 <span className="text-slate-500 block">Applied Reason Code</span>
-                <span className="font-mono font-bold text-blue-800">
-                  {dispute.network} {sug.reasonCode}
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <span className="font-mono font-bold text-blue-800">
+                    {dispute.network} {sug.reasonCode}
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                      isAutoBatchEligibleReasonCode(sug.reasonCode)
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}
+                  >
+                    {isAutoBatchEligibleReasonCode(sug.reasonCode)
+                      ? 'Auto-Batch Eligible'
+                      : 'Approval Required'}
+                  </span>
+                </div>
               </div>
               <div>
                 <span className="text-slate-500 block">Category &amp; Window</span>
@@ -450,6 +521,17 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
         })()}
 
         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+          {routingDecision === 'APPROVAL_REQUIRED_REASON_CODE' && (
+            <button
+              type="button"
+              disabled={runningAll}
+              onClick={handleApproveToBatch}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Approve &amp; Send to Daily Batch Exporter
+            </button>
+          )}
           <button
             type="button"
             disabled={runningAll}

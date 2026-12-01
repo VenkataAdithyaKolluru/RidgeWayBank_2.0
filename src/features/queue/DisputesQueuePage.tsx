@@ -23,6 +23,7 @@ import { InlineAgentStatus } from '../../components/InlineAgentStatus';
 import { AnalystSequentialPipeline } from './AnalystSequentialPipeline';
 import { SupervisorWorkbench } from './SupervisorWorkbench';
 import { evaluateDualClocks, isOnRbiBreachWatchlist } from '../../domain/deadlines';
+import { isAutoBatchEligibleReasonCode } from '../../domain/reasonCodes';
 import { evaluateProvisionalCreditTier, hasPermission } from '../../domain/permissions';
 import { getMissingEvidence, isEvidenceComplete } from '../../domain/stateMachine';
 import { disputeService, renderLockedTemplate } from '../../services/disputeService';
@@ -498,6 +499,19 @@ export const DisputesQueuePage: React.FC = () => {
                     {d.reasonCode === 'PENDING' ? 'Reason Pending' : `Code ${d.reasonCode}`}
                   </span>
                   <div className="flex gap-1">
+                    {d.reasonCode !== 'PENDING' && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded font-semibold text-[10px] border ${
+                          isAutoBatchEligibleReasonCode(d.reasonCode)
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        {isAutoBatchEligibleReasonCode(d.reasonCode)
+                          ? 'Auto-Batch'
+                          : 'Approval Req'}
+                      </span>
+                    )}
                     {c.networkAlert !== 'NONE' && (
                       <span
                         className={`px-1.5 py-0.5 rounded font-semibold text-[10px] border ${
@@ -609,7 +623,7 @@ export const DisputesQueuePage: React.FC = () => {
                   setSelectedDisputeId(nextItem?.id ?? null);
                   showMsg(
                     'OK',
-                    `Critic Orchestrator auto-routed ${selected.caseRef} (All >90%, <₹40,000) directly to Batch Queue.`
+                    `Sent ${selected.caseRef} to Daily Batch Exporter.`
                   );
                 }}
               />
