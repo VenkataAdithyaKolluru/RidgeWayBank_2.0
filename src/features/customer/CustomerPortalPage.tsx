@@ -221,6 +221,8 @@ export const CustomerPortalPage: React.FC = () => {
     setHasSavedSession(false);
     setPhase('IDLE');
     setActiveIntent('GENERAL_DISPUTE_GUIDANCE');
+    setInputText('');
+    setIsThinking(false);
     setMatchedTxList([]);
     setSelectedTx(null);
     setActiveDisputeId(null);
@@ -235,10 +237,14 @@ export const CustomerPortalPage: React.FC = () => {
     setDocError(null);
     setFraudSignals([]);
     setActiveAgentRunId(undefined);
-    appendMessage({
-      sender: 'BOT',
-      text: 'Started a new Clarity AI Assistant session. Ask anything in natural language or choose a quick action above.',
-    });
+    setMessages([
+      {
+        id: `msg_welcome_${Date.now()}`,
+        sender: 'BOT',
+        text: `Hi ${currentUser?.name?.split(' ')[0] ?? 'there'}! I'm **Clarity AI Assistant**. I can help you identify transactions, prevent unnecessary disputes, validate documents, track status or temporary credit, or connect you with a human specialist.`,
+        timestamp: 'Now',
+      },
+    ]);
   };
 
   const handleRestorePreviousSession = () => {
