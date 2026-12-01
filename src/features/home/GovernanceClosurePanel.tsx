@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   FileCheck,
   Lock,
-  ArrowRight,
   Scale,
   Bot,
   Loader2,
@@ -91,39 +90,65 @@ export const GovernanceClosurePanel: React.FC<Props> = ({ onStatusMsg }) => {
     let autoCreditedCount = 0;
     let autoLetterAndClosedCount = 0;
 
-    // 1. Auto-triage FILED_WITH_NETWORK cases past representment window -> RESOLVED_CREDITED
+    // 1. Auto-triage post-filing cases (FILED_WITH_NETWORK, REPRESENTMENT, PRE_ARBITRATION)
     const nowMs = new Date(settings.simulatedNowIso).getTime();
-    const filedCases = disputes.filter((d) => d.state === 'FILED_WITH_NETWORK');
-    for (const d of filedCases) {
+    const postFilingCases = disputes.filter((d) => POST_FILING_STATES.includes(d.state));
+    for (const d of postFilingCases) {
       const rule = rules.find((r) => r.network === d.network && r.reasonCode === d.reasonCode);
       const repDays = rule?.representmentWindowDays ?? 30;
       const filedAtMs = new Date(d.raisedAt).getTime();
       const daysSinceFiled = (nowMs - filedAtMs) / 86_400_000;
-      if (daysSinceFiled >= repDays) {
+      const shouldDebit = d.state === 'PRE_ARBITRATION' && d.authMethod === '3DS';
+      if (daysSinceFiled >= repDays || d.state === 'REPRESENTMENT' || d.state === 'PRE_ARBITRATION') {
         try {
-          updateDispute({ ...d, resolvedAt: settings.simulatedNowIso });
-          transitionDisputeState(
-            d.id,
-            'RESOLVED_CREDITED',
-            `Auto-Closure Agent: Representment window (${repDays}d) elapsed without merchant contest`,
-            'auto_closure_agent'
-          );
-          autoCreditedCount += 1;
+          if (shouldDebit) {
+            if (d.provisionalCredit.status === 'APPLIED') {
+              updateDispute({
+                ...d,
+                provisionalCredit: {
+                  ...d.provisionalCredit,
+                  status: 'REVERSED',
+                  reversedAt: settings.simulatedNowIso,
+                },
+                resolvedAt: settings.simulatedNowIso,
+              });
+            } else {
+              updateDispute({ ...d, resolvedAt: settings.simulatedNowIso });
+            }
+            transitionDisputeState(
+              d.id,
+              'RESOLVED_DEBITED',
+              'Auto-Closure Agent: Network representment upheld (3DS verified); Final Debit applied',
+              'auto_closure_agent'
+            );
+          } else {
+            updateDispute({ ...d, resolvedAt: settings.simulatedNowIso });
+            transitionDisputeState(
+              d.id,
+              'RESOLVED_CREDITED',
+              `Auto-Closure Agent: Resolved to Final Credit (${d.state})`,
+              'auto_closure_agent'
+            );
+            autoCreditedCount += 1;
+          }
         } catch {
           // Skip if state transition blocked
         }
       }
     }
 
-    setAgentStepLabel('Validating Zod Locked Templates & auto-closing eligible cases...');
+    setAgentStepLabel('Validating Zod Locked Templates & auto-closing resolved cases...');
     await new Promise((r) => setTimeout(r, 420));
 
-    // 2. Auto-send Zod-validated Locked Customer Letter & Close for RESOLVED_CREDITED
+    // 2. Auto-send Zod-validated Locked Customer Letter & Close for RESOLVED_CREDITED & RESOLVED_DEBITED
     const creditTpl = templates.find((t) => t.category === 'RESOLUTION_CREDIT');
+    const debitTpl = templates.find((t) => t.category === 'RESOLUTION_DEBIT_REVERSAL');
     const latestDisputes = useAppStore.getState().disputes;
     for (const d of latestDisputes) {
-      if (d.state === 'RESOLVED_CREDITED' && creditTpl) {
-        const res = renderLockedTemplate(creditTpl, {
+      if (d.state === 'RESOLVED_CREDITED' || d.state === 'RESOLVED_DEBITED') {
+        const tpl = d.state === 'RESOLVED_DEBITED' ? debitTpl : creditTpl;
+        if (!tpl) continue;
+        const res = renderLockedTemplate(tpl, {
           dispute_id: d.caseRef,
           customer_name: d.customerName,
           approved_amount_inr: String(d.amountInr),
@@ -136,7 +161,7 @@ export const GovernanceClosurePanel: React.FC<Props> = ({ onStatusMsg }) => {
             transitionDisputeState(
               d.id,
               'CUSTOMER_LETTER_SENT',
-              `Auto-Closure Agent: Sent Zod-validated "${creditTpl.name}" (v${creditTpl.version})`,
+              `Auto-Closure Agent: Sent Zod-validated "${tpl.name}" (v${tpl.version})`,
               'auto_closure_agent'
             );
             transitionDisputeState(
@@ -182,112 +207,6 @@ export const GovernanceClosurePanel: React.FC<Props> = ({ onStatusMsg }) => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const handleResolveCreditAndAutoClose = () => {
-    if (!selected) return;
-    try {
-      updateDispute({ ...selected, resolvedAt: settings.simulatedNowIso });
-      transitionDisputeState(
-        selected.id,
-        'RESOLVED_CREDITED',
-        'Resolved as Final Credit (RESOLVED_CREDITED)'
-      );
-      const creditTpl = templates.find((t) => t.category === 'RESOLUTION_CREDIT');
-      if (creditTpl) {
-        const res = renderLockedTemplate(creditTpl, {
-          dispute_id: selected.caseRef,
-          customer_name: selected.customerName,
-          approved_amount_inr: String(selected.amountInr),
-          reversal_amount_inr: String(selected.provisionalCredit.amountInr || selected.amountInr),
-          merchant_name: selected.merchantName,
-          decision_date: settings.simulatedNowIso.slice(0, 10),
-        });
-        if (res.ok) {
-          transitionDisputeState(
-            selected.id,
-            'CUSTOMER_LETTER_SENT',
-            `Sent Zod-validated Locked Template "${creditTpl.name}"`,
-            'auto_closure_agent'
-          );
-          transitionDisputeState(
-            selected.id,
-            'CLOSED',
-            'Auto-closed after Locked Customer Letter',
-            'auto_closure_agent'
-          );
-          setBucket('CLOSED');
-          setSelectedId(selected.id);
-          onStatusMsg(
-            `${selected.caseRef} resolved as Final Credit, Locked Letter sent, and auto-closed.`
-          );
-          return;
-        }
-      }
-      setBucket('FINAL_DECISION');
-      setSelectedId(selected.id);
-    } catch (err) {
-      onStatusMsg(err instanceof Error ? err.message : 'Unable to resolve & close');
-    }
-  };
-
-  const handleSingleClickDebitAndClose = () => {
-    if (!selected) return;
-    try {
-      if (selected.state !== 'RESOLVED_DEBITED') {
-        if (selected.provisionalCredit.status === 'APPLIED') {
-          updateDispute({
-            ...selected,
-            provisionalCredit: {
-              ...selected.provisionalCredit,
-              status: 'REVERSED',
-              reversedAt: settings.simulatedNowIso,
-            },
-            resolvedAt: settings.simulatedNowIso,
-          });
-        } else {
-          updateDispute({ ...selected, resolvedAt: settings.simulatedNowIso });
-        }
-        transitionDisputeState(
-          selected.id,
-          'RESOLVED_DEBITED',
-          'Ops Governance Approver approved Final Debit & reversed provisional credit'
-        );
-      }
-
-      const debitTpl = templates.find((t) => t.category === 'RESOLUTION_DEBIT_REVERSAL');
-      if (debitTpl) {
-        const res = renderLockedTemplate(debitTpl, {
-          dispute_id: selected.caseRef,
-          customer_name: selected.customerName,
-          approved_amount_inr: String(selected.amountInr),
-          reversal_amount_inr: String(selected.provisionalCredit.amountInr || selected.amountInr),
-          merchant_name: selected.merchantName,
-          decision_date: settings.simulatedNowIso.slice(0, 10),
-        });
-        if (!res.ok) {
-          onStatusMsg(res.error ?? 'Locked template validation failed');
-          return;
-        }
-        transitionDisputeState(
-          selected.id,
-          'CUSTOMER_LETTER_SENT',
-          `Sent Zod-validated Locked Template "${debitTpl.name}" (v${debitTpl.version})`
-        );
-      }
-      transitionDisputeState(
-        selected.id,
-        'CLOSED',
-        'Closed after Final Debit & Zod-validated Customer Letter'
-      );
-      setBucket('CLOSED');
-      setSelectedId(selected.id);
-      onStatusMsg(
-        `Final Debit approved for ${selected.caseRef} — Locked Customer Letter sent & case CLOSED.`
-      );
-    } catch (err) {
-      onStatusMsg(err instanceof Error ? err.message : 'Unable to approve final debit');
-    }
-  };
 
   return (
     <div className="rounded-2xl border border-[#E4DFFC] bg-white p-5 space-y-4 shadow-xs">
@@ -454,27 +373,13 @@ export const GovernanceClosurePanel: React.FC<Props> = ({ onStatusMsg }) => {
               </div>
 
               {POST_FILING_STATES.includes(selected.state) && (
-                <div className="rounded-xl border border-[#DDD6FE] bg-white p-3.5 space-y-2.5">
-                  <div className="text-xs font-bold text-[#1E1B3A]">
-                    1-Click Outcome &amp; Auto-Closure
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={handleResolveCreditAndAutoClose}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Final Credit + Auto-Send Letter &amp; Close
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleSingleClickDebitAndClose}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold"
-                    >
-                      Final Debit + Send Letter &amp; Close
-                    </button>
-                  </div>
+                <div className="rounded-xl border border-[#DDD6FE] bg-white p-3.5 text-xs text-[#4B4766] flex items-center gap-2">
+                  <Bot className="w-4 h-4 text-[#7C3AED] shrink-0" />
+                  <span>
+                    Monitoring network representment window — <strong>Auto-Closure Agent</strong>{' '}
+                    will automatically resolve, issue the Zod-validated Locked Letter, and close
+                    this dispute.
+                  </span>
                 </div>
               )}
 
@@ -505,22 +410,6 @@ export const GovernanceClosurePanel: React.FC<Props> = ({ onStatusMsg }) => {
                       {lockedTemplatePreview.rendered.error}
                     </div>
                   )}
-
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={!lockedTemplatePreview.rendered.ok}
-                      onClick={
-                        selected.state === 'RESOLVED_DEBITED'
-                          ? handleSingleClickDebitAndClose
-                          : handleResolveCreditAndAutoClose
-                      }
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-50 text-white text-xs font-semibold"
-                    >
-                      Approve, Send Locked Letter &amp; Close
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
                 </div>
               )}
 
