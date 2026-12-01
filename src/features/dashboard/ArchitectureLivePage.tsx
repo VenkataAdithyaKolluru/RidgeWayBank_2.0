@@ -2,8 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Bot,
-  ChevronDown,
-  ChevronRight,
   Cpu,
   Database,
   Expand,
@@ -24,14 +22,13 @@ import { useAppStore } from '../../state/useAppStore';
 import { evaluateDualClocks } from '../../domain/deadlines';
 import { StatusBadge } from '../../components/StatusBadge';
 import {
-  ARCH_LAYERS,
   ARCH_NODES,
   WORKFLOW_SCENARIOS,
   computeLiveDisputeNodeStates,
-  type ArchLayerId,
   type ArchNodeMeta,
   type NodeExecStatus,
 } from './architectureModel';
+import { ArchitectureGraphCanvas } from './ArchitectureGraphCanvas';
 
 type ExploreMode = 'LIVE' | 'SIMULATION';
 type ViewDensity = 'OVERVIEW' | 'DETAILED';
@@ -87,7 +84,6 @@ export const ArchitectureLivePage: React.FC = () => {
   const [density, setDensity] = useState<ViewDensity>('DETAILED');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoomPct, setZoomPct] = useState(100);
-  const [collapsedLayers, setCollapsedLayers] = useState<Record<string, boolean>>({});
   const [selectedNodeId, setSelectedNodeId] = useState<string>('phase2_critic_orch');
 
   // Live Dispute Tracking state
@@ -202,10 +198,6 @@ export const ArchitectureLivePage: React.FC = () => {
       matchingMcp,
     };
   }, [selectedNode, nodeStatuses, agentRuns, traces, mcpConnections, agents, activeDispute]);
-
-  const toggleLayer = (layerId: ArchLayerId) => {
-    setCollapsedLayers((prev) => ({ ...prev, [layerId]: !prev[layerId] }));
-  };
 
   const handleRunSimulation = () => {
     setMode('SIMULATION');
@@ -523,102 +515,18 @@ export const ArchitectureLivePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Main Split: 9-Layer Canvas + Contextual Side Inspector */}
+      {/* Main Split: Pictorial Graphical Canvas + Contextual Side Inspector */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        {/* 9-Layer Architecture Canvas */}
-        <div className="xl:col-span-8 overflow-auto rounded-2xl border border-[#E4DFFC] bg-[#FAF9FF] p-4 max-h-[78vh]">
-          <div
-            className="space-y-3 origin-top-left transition-transform duration-150"
-            style={{ transform: `scale(${zoomPct / 100})`, width: `${Math.round(10000 / zoomPct)}%` }}
-          >
-            {ARCH_LAYERS.map((layer, idx) => {
-              const layerNodes = ARCH_NODES.filter(
-                (n) => n.layer === layer.id && (density === 'DETAILED' || n.overviewVisible)
-              );
-              const isCollapsed = Boolean(collapsedLayers[layer.id]);
-              return (
-                <React.Fragment key={layer.id}>
-                  <div className="rounded-2xl border border-[#E4DFFC] bg-white p-3.5 shadow-xs space-y-2.5">
-                    <button
-                      type="button"
-                      onClick={() => toggleLayer(layer.id)}
-                      className="w-full flex items-center justify-between gap-2 text-left"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        {isCollapsed ? (
-                          <ChevronRight className="w-4 h-4 text-[#7C3AED] shrink-0" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4 text-[#7C3AED] shrink-0" />
-                        )}
-                        <div>
-                          <div className="text-xs font-bold text-[#1E1B3A]">{layer.title}</div>
-                          <div className="text-[11px] text-[#7A7596]">
-                            {isCollapsed ? layer.overviewSummary : layer.subtitle}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="px-2 py-0.5 rounded-full bg-[#F5F3FF] text-[#6D28D9] border border-[#DDD6FE] text-[10px] font-bold shrink-0">
-                        {layerNodes.length} components
-                      </span>
-                    </button>
-
-                    {!isCollapsed && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
-                        {layerNodes.map((node) => {
-                          const st = nodeStatuses[node.id] ?? 'INACTIVE';
-                          const style = STATUS_STYLE[st];
-                          const isSelected = selectedNodeId === node.id;
-                          return (
-                            <button
-                              key={node.id}
-                              type="button"
-                              onClick={() => setSelectedNodeId(node.id)}
-                              className={`text-left rounded-xl border p-3 transition-all relative ${
-                                style.card
-                              } ${isSelected ? 'ring-2 ring-[#7C3AED] border-[#7C3AED]' : ''}`}
-                            >
-                              <div className="flex items-center justify-between gap-1.5">
-                                <span className="text-xs font-bold text-[#1E1B3A] truncate">
-                                  {node.title}
-                                </span>
-                                <span
-                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold border shrink-0 ${style.badge}`}
-                                >
-                                  {st === 'EXECUTING' && (
-                                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
-                                  )}
-                                  {style.label}
-                                </span>
-                              </div>
-                              <div className="text-[10px] font-mono text-[#7A7596] mt-0.5 truncate">
-                                {node.shortRole}
-                              </div>
-                              <p className="text-[11px] text-[#4B4766] mt-1.5 line-clamp-2">
-                                {node.responsibility}
-                              </p>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Animated Layer Connector */}
-                  {idx < ARCH_LAYERS.length - 1 && (
-                    <div className="flex justify-center py-0.5">
-                      <div
-                        className={`h-4 w-0.5 rounded-full ${
-                          mode === 'SIMULATION' && isPlaying
-                            ? 'bg-gradient-to-b from-[#7C3AED] to-blue-500 animate-pulse'
-                            : 'bg-[#DDD6FE]'
-                        }`}
-                      />
-                    </div>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </div>
+        <div className="xl:col-span-8">
+          <ArchitectureGraphCanvas
+            density={density}
+            zoomPct={zoomPct}
+            isSimPlaying={isPlaying}
+            mode={mode}
+            nodeStatuses={nodeStatuses}
+            selectedNodeId={selectedNodeId}
+            onSelectNode={setSelectedNodeId}
+          />
         </div>
 
         {/* Contextual Side Inspector Panel */}
