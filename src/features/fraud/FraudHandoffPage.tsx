@@ -1,9 +1,53 @@
-import React, { useState } from 'react';
-import { ShieldAlert, CheckCircle2, MailWarning, ArrowLeftCircle, FileWarning } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  ShieldAlert,
+  CheckCircle2,
+  MailWarning,
+  ArrowLeftCircle,
+  FileWarning,
+  Bot,
+  Sparkles,
+} from 'lucide-react';
 import { useAppStore } from '../../state/useAppStore';
 import { StatusBadge } from '../../components/StatusBadge';
 import { DisputeTimeline } from '../../components/DisputeTimeline';
 import { DualClockCard } from '../../components/DualClockCard';
+import type { Dispute } from '../../domain/types';
+
+interface FraudTradeOffSuggestion {
+  recommendation: 'ESCALATE_FRAUD' | 'CLEAR_TO_DISPUTE';
+  confidencePct: number;
+  headline: string;
+  tradeOffSummary: string;
+  rationale: string;
+}
+
+function evaluateFraudTradeOffAgent(d: Dispute): FraudTradeOffSuggestion {
+  const highRiskAuth = d.cardInPossession === 'NO';
+  const highAmount = d.amountInr >= 40000;
+  const velocityOrCompromise =
+    (d.fraudHandoffReason ?? '').toLowerCase().includes('compromise') ||
+    (d.fraudHandoffReason ?? '').toLowerCase().includes('velocity') ||
+    d.category === 'FRAUD_UNAUTHORISED';
+
+  if (highRiskAuth || (velocityOrCompromise && highAmount)) {
+    return {
+      recommendation: 'ESCALATE_FRAUD',
+      confidencePct: highRiskAuth && velocityOrCompromise ? 94 : 89,
+      headline: 'Recommend: Prepare Fraud Handoff (Escalate & Protect Card)',
+      tradeOffSummary: `Fraud exposure ₹${d.amountInr.toLocaleString('en-IN')} outweighs chargeback representment odds (${d.authMethod}, card in possession: ${d.cardInPossession}).`,
+      rationale: `Fraud Trade-Off Agent recommends escalation: ${d.authMethod} auth, card possession ${d.cardInPossession}, exposure ₹${d.amountInr.toLocaleString('en-IN')}.`,
+    };
+  }
+
+  return {
+    recommendation: 'CLEAR_TO_DISPUTE',
+    confidencePct: d.authMethod === '3DS' || d.cardInPossession === 'YES' ? 91 : 84,
+    headline: 'Recommend: Clear & Return to Dispute Queue',
+    tradeOffSummary: `Card in possession (${d.cardInPossession}) with ${d.authMethod} auth favors standard network chargeback recovery over card-block friction.`,
+    rationale: `Fraud Trade-Off Agent recommends clearing to Dispute Queue: ${d.authMethod} auth, card possession ${d.cardInPossession}, standard recovery path preferred.`,
+  };
+}
 
 export const FraudHandoffPage: React.FC = () => {
   const {
@@ -25,10 +69,14 @@ export const FraudHandoffPage: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
 
   const selected = handoffs.find((d) => d.id === selectedId) ?? handoffs[0] ?? null;
+  const tradeOffSuggestion = useMemo(
+    () => (selected ? evaluateFraudTradeOffAgent(selected) : null),
+    [selected]
+  );
 
   const handleConfirmFraud = () => {
     if (!selected) return;
-    const note = noteInput.trim() || 'Fraud Risk Analyst confirmed card compromise & escalated.';
+    const note = noteInput.trim() || 'Fraud Risk confirmed card compromise & escalated.';
     updateDispute({
       ...selected,
       notes: [...selected.notes, `[FRAUD RISK] ${note}`],
@@ -43,10 +91,10 @@ export const FraudHandoffPage: React.FC = () => {
     transitionDisputeState(
       selected.id,
       'CATEGORISED',
-      noteInput.trim() || 'Cleared by Fraud Risk Analyst — returned to Dispute Queue'
+      noteInput.trim() || 'Cleared by Fraud Risk — returned to Dispute Queue'
     );
     setNoteInput('');
-    setNotice(`Cleared ${selected.caseRef} and returned to Dispute Analyst Queue (CATEGORISED).`);
+    setNotice(`Cleared ${selected.caseRef} and returned to Dispute Queue (CATEGORISED).`);
   };
 
   return (
@@ -55,7 +103,7 @@ export const FraudHandoffPage: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <ShieldAlert className="w-5 h-5 text-red-600" />
-            Fraud Risk Analyst — Risky Disputes &amp; Blocked Emails
+            Fraud Risk — Risky Disputes &amp; Blocked Emails
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
             Investigate <code>FRAUD_HANDOFF</code> disputes and Guardrail-blocked adversarial emails,
@@ -127,7 +175,7 @@ export const FraudHandoffPage: React.FC = () => {
                           onClick={() => {
                             updateEmailQueueItem(em.id, {
                               status: 'BLOCKED',
-                              blockReason: 'Quarantined by Fraud Risk Analyst',
+                              blockReason: 'Quarantined by Fraud Risk',
                             });
                             setNotice(`Quarantined risky email "${em.subject}".`);
                           }}
@@ -197,6 +245,35 @@ export const FraudHandoffPage: React.FC = () => {
               </div>
 
               <DualClockCard dispute={selected} nowIso={settings.simulatedNowIso} rules={rules} />
+
+              {/* Fraud Trade-Off Agent Suggestion */}
+              {tradeOffSuggestion && (
+                <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-purple-950 flex items-center gap-1.5">
+                      <Bot className="w-4 h-4 text-purple-700" />
+                      Fraud Trade-Off Agent Suggestion
+                    </div>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-purple-200 text-purple-800 text-[11px] font-bold tabular-nums">
+                      <Sparkles className="w-3 h-3 text-purple-600" />
+                      {tradeOffSuggestion.confidencePct}% confidence
+                    </span>
+                  </div>
+                  <div className="text-xs font-semibold text-slate-900">
+                    {tradeOffSuggestion.headline}
+                  </div>
+                  <p className="text-xs text-slate-700">{tradeOffSuggestion.tradeOffSummary}</p>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setNoteInput(tradeOffSuggestion.rationale)}
+                      className="px-2.5 py-1 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-semibold"
+                    >
+                      Use Agent Rationale
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Fraud Risk Actions */}
               <div className="rounded-lg border border-red-200 bg-red-50/40 p-3.5 space-y-2.5">

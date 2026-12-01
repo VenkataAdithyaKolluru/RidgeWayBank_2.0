@@ -162,7 +162,7 @@ export const BatchExporterPage: React.FC = () => {
       )}
 
       {/* Network Selector Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {NETWORKS.map((net) => {
           const queued = disputes.filter(
             (d) => d.network === net && d.state === 'QUEUED_FOR_DAILY_BATCH'
@@ -180,30 +180,32 @@ export const BatchExporterPage: React.FC = () => {
               role="button"
               tabIndex={0}
               onKeyDown={(e) => e.key === 'Enter' && setSelectedNetwork(net)}
-              className={`rounded-xl border p-4 flex flex-col justify-between space-y-3 shadow-xs cursor-pointer transition-all ${
+              className={`rounded-2xl border p-4 flex flex-col justify-between gap-4 shadow-xs cursor-pointer transition-all min-w-0 ${
                 isSelected
-                  ? 'border-blue-800 bg-blue-50/40 ring-2 ring-blue-800/15'
-                  : 'border-slate-200 bg-white hover:border-slate-300'
+                  ? 'border-[#7C3AED] bg-[#F5F3FF]/60 ring-2 ring-[#7C3AED]/15'
+                  : 'border-[#E4DFFC] bg-white hover:border-[#C4B5FD]'
               }`}
             >
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-slate-900">{net}</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 tabular-nums">
+              <div className="space-y-2 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-sm font-bold text-[#1E1B3A]">{net}</span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 tabular-nums">
                       {queued.length} queued
                     </span>
                     {ready.length > 0 && (
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 tabular-nums">
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 tabular-nums">
                         {ready.length} ready
                       </span>
                     )}
                   </div>
                 </div>
-                <div className="text-2xl font-bold text-blue-800 mt-2 tabular-nums">
-                  ₹{totalInr.toLocaleString('en-IN')}
+                <div>
+                  <div className="text-2xl font-bold text-[#6D28D9] tabular-nums truncate">
+                    ₹{totalInr.toLocaleString('en-IN')}
+                  </div>
+                  <div className="text-[11px] text-[#7A7596] mt-0.5">Queued batch exposure</div>
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">Queued batch exposure</div>
               </div>
 
               <button
@@ -213,10 +215,10 @@ export const BatchExporterPage: React.FC = () => {
                   e.stopPropagation();
                   handleExport(net);
                 }}
-                className="w-full inline-flex items-center justify-center gap-2 py-2 rounded-lg bg-blue-800 hover:bg-blue-900 disabled:opacity-40 text-xs font-semibold text-white transition-colors"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-40 text-xs font-semibold text-white text-center leading-tight transition-colors"
               >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                Generate Network Filing Preview ({net} .CSV)
+                <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Export {net} .CSV</span>
               </button>
             </div>
           );
