@@ -16,6 +16,7 @@ import {
 import { useAppStore } from '../../state/useAppStore';
 import { evaluateDualClocks, isOnRbiBreachWatchlist } from '../../domain/deadlines';
 import { StatusBadge } from '../../components/StatusBadge';
+import { GovernanceClosurePanel } from './GovernanceClosurePanel';
 import type { CardNetwork, DisputeState } from '../../domain/types';
 
 const TERMINAL_STATES: DisputeState[] = [
@@ -381,6 +382,10 @@ export const OperationsHomePage: React.FC = () => {
             </>
           )}
         </div>
+      )}
+
+      {currentUser?.role === 'OPS_GOVERNANCE_APPROVER' && (
+        <GovernanceClosurePanel onStatusMsg={(msg) => setActionNotice(msg)} />
       )}
 
       {/* Top Summary Strip */}
