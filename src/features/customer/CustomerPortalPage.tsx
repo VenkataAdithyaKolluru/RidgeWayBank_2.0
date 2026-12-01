@@ -49,6 +49,7 @@ import {
 } from '../../services/customerAgentWorkflow';
 import type {
   CardPossession,
+  Dispute,
   DisputeCategory,
   EvidenceItem,
   EvidenceType,
@@ -87,7 +88,10 @@ export const CustomerPortalPage: React.FC = () => {
     attachClarityPacket,
     respondToClarityPacket,
     deflectByMerchantClarity,
+    withdrawDispute,
   } = useAppStore();
+
+  const [withdrawConfirmDispute, setWithdrawConfirmDispute] = useState<Dispute | null>(null);
 
   const customerId = currentUser?.customerId ?? 'cust_001';
   const myTransactions = useMemo(
@@ -877,25 +881,44 @@ export const CustomerPortalPage: React.FC = () => {
                   dispute.
                 </CardWrapper>
               ) : (
-                myDisputes.map((d) => (
-                  <CardWrapper key={d.id} className="space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="text-xs font-mono font-semibold text-[#7C3AED] dark:text-[#C4B5FD]">
-                          {d.caseRef} • {CUSTOMER_FRIENDLY_STATUS[d.state]}
-                        </span>
-                        <div className="text-sm font-bold text-[#1E1B3A] dark:text-[#F5F3FF]">
-                          {d.merchantName} — ₹{d.amountInr.toLocaleString('en-IN')}
+                myDisputes.map((d) => {
+                  const canWithdraw = ![
+                    'CLOSED',
+                    'DEFLECTED_BY_MERCHANT_CLARITY',
+                    'RESOLVED_CREDITED',
+                    'RESOLVED_DEBITED',
+                  ].includes(d.state);
+                  return (
+                    <CardWrapper key={d.id} className="space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-xs font-mono font-semibold text-[#7C3AED] dark:text-[#C4B5FD]">
+                            {d.caseRef} • {CUSTOMER_FRIENDLY_STATUS[d.state]}
+                          </span>
+                          <div className="text-sm font-bold text-[#1E1B3A] dark:text-[#F5F3FF]">
+                            {d.merchantName} — ₹{d.amountInr.toLocaleString('en-IN')}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StatusBadge state={d.state} />
+                          {canWithdraw && (
+                            <button
+                              type="button"
+                              onClick={() => setWithdrawConfirmDispute(d)}
+                              className="px-2.5 py-1 rounded-lg border border-red-200 dark:border-red-900/60 bg-[#FEF2F2] dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/50 text-[#DC2626] dark:text-red-300 text-[11px] font-semibold transition-colors"
+                            >
+                              Withdraw
+                            </button>
+                          )}
                         </div>
                       </div>
-                      <StatusBadge state={d.state} />
-                    </div>
-                    <div className="text-xs text-[#4B4766] dark:text-[#D6D1EB]">
-                      {d.unrecognisedReason}
-                    </div>
-                    <DisputeTimeline dispute={d} />
-                  </CardWrapper>
-                ))
+                      <div className="text-xs text-[#4B4766] dark:text-[#D6D1EB]">
+                        {d.unrecognisedReason}
+                      </div>
+                      <DisputeTimeline dispute={d} />
+                    </CardWrapper>
+                  );
+                })
               )}
             </div>
           )}
@@ -1427,6 +1450,71 @@ export const CustomerPortalPage: React.FC = () => {
           </button>
         </form>
       </div>
+
+      {/* Withdraw Dispute Confirmation Modal */}
+      {withdrawConfirmDispute && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="withdraw-modal-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[#E4DFFC] dark:border-[#3C336B] bg-white dark:bg-[#16132B] p-5 shadow-xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#FEF2F2] dark:bg-red-950/40 text-[#DC2626] dark:text-red-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3
+                  id="withdraw-modal-title"
+                  className="text-sm font-bold text-[#1E1B3A] dark:text-[#F5F3FF]"
+                >
+                  Withdraw Dispute {withdrawConfirmDispute.caseRef}?
+                </h3>
+                <p className="text-xs text-[#4B4766] dark:text-[#D6D1EB]">
+                  {withdrawConfirmDispute.merchantName} — ₹
+                  {withdrawConfirmDispute.amountInr.toLocaleString('en-IN')}
+                </p>
+                <p className="text-xs text-[#7A7596] dark:text-[#A199C2] pt-1">
+                  Are you sure you want to withdraw this dispute? If you select{' '}
+                  <strong>Yes</strong>, it will be permanently withdrawn and removed from active
+                  bank processing.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E4DFFC] dark:border-[#2B244D]">
+              <button
+                type="button"
+                onClick={() => setWithdrawConfirmDispute(null)}
+                className="px-3.5 py-2 rounded-xl border border-[#DDD6FE] dark:border-[#3C336B] bg-white dark:bg-[#221B42] hover:bg-[#F5F3FF] text-xs font-semibold text-[#4B4766] dark:text-[#E5E0FF]"
+              >
+                No, Keep Dispute
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = withdrawConfirmDispute;
+                  withdrawDispute(target.id);
+                  if (activeDisputeId === target.id) {
+                    setActiveDisputeId(null);
+                    clearClaritySession(customerId);
+                    setHasSavedSession(false);
+                  }
+                  setWithdrawConfirmDispute(null);
+                  appendMessage({
+                    sender: 'BOT',
+                    text: `Dispute **${target.caseRef}** (${target.merchantName}, ₹${target.amountInr.toLocaleString('en-IN')}) has been withdrawn and removed from active processing.`,
+                  });
+                }}
+                className="px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-red-700 text-white text-xs font-semibold shadow-sm"
+              >
+                Yes, Withdraw Dispute
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -149,6 +149,7 @@ interface AppState {
   }) => Dispute;
 
   deflectByMerchantClarity: (tx: Transaction) => Dispute;
+  withdrawDispute: (disputeId: string) => void;
   attachClarityPacket: (
     disputeId: string,
     packet: NonNullable<Dispute['clarityPacket']>
@@ -456,6 +457,54 @@ export const useAppStore = create<AppState>((set, get) => ({
       deflectionCount: state.deflectionCount + 1,
     });
     return deflected;
+  },
+
+  withdrawDispute: (disputeId) => {
+    const state = get();
+    const target = state.disputes.find((d) => d.id === disputeId);
+    if (!target) return;
+    if (
+      target.state === 'CLOSED' ||
+      target.state === 'DEFLECTED_BY_MERCHANT_CLARITY' ||
+      target.state === 'RESOLVED_CREDITED' ||
+      target.state === 'RESOLVED_DEBITED'
+    ) {
+      return;
+    }
+    const actor = state.currentUser ?? DEMO_ACCOUNTS[0]!;
+    const nowIso = state.settings.simulatedNowIso;
+    const withdrawn: Dispute = {
+      ...target,
+      state: 'CLOSED',
+      writeOffExposureInr: 0,
+      notes: [...target.notes, 'Withdrawn by customer from My Disputes'],
+      timeline: [
+        ...target.timeline,
+        {
+          id: `tl_wd_${Date.now()}`,
+          timestamp: nowIso,
+          fromState: target.state,
+          toState: 'CLOSED',
+          actorId: actor.id,
+          actorName: actor.name,
+          actorRole: actor.role,
+          reason: 'Withdrawn by customer — removed from active dispute process',
+        },
+      ],
+    };
+    const statusUpdate: CustomerStatusUpdate = {
+      id: `cu_wd_${Date.now()}`,
+      disputeId: withdrawn.id,
+      customerId: withdrawn.customerId,
+      caseRef: withdrawn.caseRef,
+      stage: 'CLOSED',
+      message: `Case ${withdrawn.caseRef} (${withdrawn.merchantName}) was withdrawn at your request and closed from active processing.`,
+      timestamp: nowIso,
+    };
+    set({
+      disputes: state.disputes.map((d) => (d.id === disputeId ? withdrawn : d)),
+      customerUpdates: [statusUpdate, ...state.customerUpdates],
+    });
   },
 
   attachClarityPacket: (disputeId, packet) => {
