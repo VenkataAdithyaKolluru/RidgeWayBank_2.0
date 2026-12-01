@@ -510,7 +510,7 @@ export const DisputesQueuePage: React.FC = () => {
                       </span>
                     )}
                     {isOnRbiBreachWatchlist(c) && (
-                      <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-semibold text-[10px]">
+                      <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 font-semibold text-[10px]">
                         RBI
                       </span>
                     )}

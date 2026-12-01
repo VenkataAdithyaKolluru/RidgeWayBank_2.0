@@ -763,7 +763,7 @@ export const AdminPanelPage: React.FC = () => {
                             fontSize: '12px',
                           }}
                         />
-                        <Bar dataKey="totalCostInr" name="Cost (₹)" fill="#1e40af" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="totalCostInr" name="Cost (₹)" fill="#7C3AED" radius={[6, 6, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   </div>

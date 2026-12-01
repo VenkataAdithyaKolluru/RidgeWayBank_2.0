@@ -11,7 +11,7 @@ const STATE_STYLES: Record<DisputeState, string> = {
   QUEUED_FOR_DAILY_BATCH: 'bg-teal-50 text-teal-800 border-teal-200',
   FILED_WITH_NETWORK: 'bg-indigo-50 text-indigo-800 border-indigo-200',
   REPRESENTMENT: 'bg-orange-50 text-orange-800 border-orange-200',
-  PRE_ARBITRATION: 'bg-rose-50 text-rose-800 border-rose-200',
+  PRE_ARBITRATION: 'bg-red-50 text-red-700 border-red-200',
   RESOLVED_CREDITED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   RESOLVED_DEBITED: 'bg-red-50 text-red-800 border-red-200',
   CUSTOMER_LETTER_SENT: 'bg-emerald-50 text-emerald-700 border-emerald-200',

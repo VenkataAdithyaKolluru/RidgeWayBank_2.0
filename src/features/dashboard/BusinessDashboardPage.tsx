@@ -275,7 +275,7 @@ export const BusinessDashboardPage: React.FC = () => {
                     color: '#0f172a',
                   }}
                 />
-                <Bar dataKey="count" fill="#1e40af" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" fill="#7C3AED" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -304,7 +304,7 @@ export const BusinessDashboardPage: React.FC = () => {
                   type="monotone"
                   dataKey="raised"
                   name="Disputes Raised"
-                  stroke="#1e40af"
+                  stroke="#7C3AED"
                   strokeWidth={2}
                 />
                 <Line
@@ -362,9 +362,9 @@ export const BusinessDashboardPage: React.FC = () => {
                   <div className="font-bold text-red-700">{h.red}</div>
                   <div className="text-[10px] text-red-600">24h</div>
                 </div>
-                <div className="rounded bg-rose-100 border border-rose-300 p-1.5">
-                  <div className="font-bold text-rose-900">{h.missed}</div>
-                  <div className="text-[10px] text-rose-800">Missed</div>
+                <div className="rounded bg-red-50 border border-red-200 p-1.5">
+                  <div className="font-bold text-red-700">{h.missed}</div>
+                  <div className="text-[10px] text-red-700">Missed</div>
                 </div>
               </div>
               <div className="text-[11px] text-slate-600 flex items-center justify-between pt-1 border-t border-slate-200/80 tabular-nums">

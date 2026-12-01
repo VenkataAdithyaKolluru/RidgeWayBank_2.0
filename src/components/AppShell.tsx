@@ -102,7 +102,7 @@ export const AppShell: React.FC = () => {
   const showInfraTelemetry = ['DISPUTE_OPERATOR', 'OPS_GOVERNANCE_APPROVER', 'PLATFORM_OWNER'].includes(currentUser.role);
 
   return (
-    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-gradient-to-br from-[#ece8fb] via-[#f6f1fa] to-[#e4ecfc] dark:from-[#0b0914] dark:via-[#120e21] dark:to-[#0d101f] text-[#181424] dark:text-[#f3f0fa] flex flex-col lg:flex-row lg:p-2.5 lg:gap-2.5">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-gradient-to-br from-[#F5F3FF] to-[#EEF2FF] dark:from-[#0D0B1A] dark:to-[#131026] text-[#1E1B3A] dark:text-[#F5F3FF] flex flex-col lg:flex-row lg:p-2.5 lg:gap-2.5">
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"
@@ -111,23 +111,23 @@ export const AppShell: React.FC = () => {
         />
       )}
 
-      {/* Image 2 Inspired Soft Framed Sidebar with Image 1 Orchid-Violet Palette */}
+      {/* Floating Sidebar — Pure Purple Active Pill */}
       <aside
         className={`${
           mobileMenuOpen ? 'fixed inset-y-0 left-0 z-50 flex' : 'hidden'
-        } lg:flex lg:w-60 lg:h-full lg:flex-col lg:shrink-0 lg:rounded-2xl border border-white/80 dark:border-[#2b2342] bg-white/90 dark:bg-[#151123] backdrop-blur-md shadow-[0_8px_30px_rgba(124,58,237,0.06)]`}
+        } lg:flex lg:w-60 lg:h-full lg:flex-col lg:shrink-0 lg:rounded-2xl border border-[#E4DFFC] dark:border-[#2B244D] bg-white dark:bg-[#16132B] shadow-[0_8px_28px_rgba(124,58,237,0.06)]`}
       >
         <div className="w-60 flex flex-col h-full">
-          <div className="px-4 py-3.5 border-b border-[#ece7f6] dark:border-[#2b2342] flex items-center justify-between shrink-0">
+          <div className="px-4 py-3.5 border-b border-[#E4DFFC] dark:border-[#2B244D] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#7c3aed] to-[#d946b8] flex items-center justify-center shadow-sm shadow-[#c940a8]/25">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] flex items-center justify-center shadow-sm shadow-[#7C3AED]/25">
                 <Shield className="w-4 h-4 text-white" />
               </div>
               <div>
-                <div className="text-sm font-bold tracking-tight text-[#181424] dark:text-white">
+                <div className="text-sm font-bold tracking-tight text-[#1E1B3A] dark:text-[#F5F3FF]">
                   Ridgeway Bank
                 </div>
-                <div className="text-[11px] font-medium text-[#7c3aed] dark:text-[#d8b4fe]">
+                <div className="text-[11px] font-medium text-[#7C3AED] dark:text-[#C4B5FD]">
                   Disputes Command
                 </div>
               </div>
@@ -135,7 +135,7 @@ export const AppShell: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="lg:hidden p-1 text-[#6b6480] hover:text-[#181424] dark:text-[#9f96b8] dark:hover:text-white"
+              className="lg:hidden p-1 text-[#7A7596] hover:text-[#1E1B3A] dark:text-[#A199C2] dark:hover:text-white"
               aria-label="Close navigation"
             >
               <X className="w-4 h-4" />
@@ -149,10 +149,10 @@ export const AppShell: React.FC = () => {
                 to={item.to}
                 onClick={() => setMobileMenuOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] transition-all ${
+                  `flex items-center gap-2.5 px-3 py-2 rounded-full text-[13px] transition-all ${
                     isActive
-                      ? 'bg-gradient-to-r from-[#7c3aed] to-[#c940a8] text-white font-semibold shadow-sm shadow-[#c940a8]/20'
-                      : 'text-[#5b5372] dark:text-[#b2a8cc] font-medium hover:text-[#181424] dark:hover:text-white hover:bg-[#f4effb] dark:hover:bg-[#211b36]'
+                      ? 'bg-[#7C3AED] text-white font-semibold shadow-sm shadow-[#7C3AED]/20'
+                      : 'text-[#4B4766] dark:text-[#D6D1EB] font-medium hover:text-[#1E1B3A] dark:hover:text-white hover:bg-[#F5F3FF] dark:hover:bg-[#201B3D]'
                   }`
                 }
               >
@@ -162,10 +162,10 @@ export const AppShell: React.FC = () => {
             ))}
           </nav>
 
-          <div className="p-3 border-t border-[#ece7f6] dark:border-[#2b2342] space-y-2 shrink-0">
-            <div className="text-xs text-[#6b6480] dark:text-[#9f96b8] px-1 truncate">
+          <div className="p-3 border-t border-[#E4DFFC] dark:border-[#2B244D] space-y-2 shrink-0">
+            <div className="text-xs text-[#7A7596] dark:text-[#A199C2] px-1 truncate">
               Signed in as{' '}
-              <span className="text-[#181424] dark:text-white font-semibold">
+              <span className="text-[#1E1B3A] dark:text-[#F5F3FF] font-semibold">
                 {currentUser.name}
               </span>
             </div>
@@ -175,7 +175,7 @@ export const AppShell: React.FC = () => {
                 signOut();
                 navigate('/');
               }}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-full bg-[#faf8fd] dark:bg-[#211b36] hover:bg-[#fdf2f8] dark:hover:bg-[#311833] text-xs font-semibold text-[#3c3354] dark:text-[#e2dcf2] hover:text-[#be185d] dark:hover:text-[#fda4af] border border-[#e8e2f4] dark:border-[#332a4f] transition-colors"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-full bg-[#FAF9FF] dark:bg-[#201B3D] hover:bg-[#FEF2F2] dark:hover:bg-[#291519] text-xs font-semibold text-[#4B4766] dark:text-[#D6D1EB] hover:text-[#DC2626] dark:hover:text-[#FCA5A5] border border-[#E4DFFC] dark:border-[#2B244D] transition-colors"
             >
               <LogOut className="w-3.5 h-3.5" /> Sign Out
             </button>
@@ -184,9 +184,9 @@ export const AppShell: React.FC = () => {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 lg:h-full lg:rounded-2xl lg:border lg:border-white/80 dark:lg:border-[#2b2342] bg-white/75 dark:bg-[#130f21] backdrop-blur-md shadow-[0_8px_30px_rgba(124,58,237,0.06)] overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 lg:h-full lg:rounded-2xl lg:border lg:border-[#E4DFFC] dark:lg:border-[#2B244D] bg-white/95 dark:bg-[#131026] shadow-[0_8px_28px_rgba(124,58,237,0.06)] overflow-hidden">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 shrink-0 border-b border-[#ece7f6] dark:border-[#2b2342] bg-white/90 dark:bg-[#151123]/95 backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <header className="sticky top-0 z-30 shrink-0 border-b border-[#E4DFFC] dark:border-[#2B244D] bg-white/95 dark:bg-[#16132B]/95 backdrop-blur-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               type="button"
