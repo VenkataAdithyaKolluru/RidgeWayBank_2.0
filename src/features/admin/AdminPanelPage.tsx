@@ -57,7 +57,9 @@ export const AdminPanelPage: React.FC = () => {
     disputes,
     rules,
     ruleChangelog,
-    updateNetworkRule,
+    pendingRuleChanges,
+    proposeNetworkRuleChange,
+    reviewNetworkRuleChange,
     mcpConnections,
     addMcpConnection,
     toggleMcpConnection,
@@ -86,6 +88,7 @@ export const AdminPanelPage: React.FC = () => {
 
   // Tool allowlist test
   const [allowlistMsg, setAllowlistMsg] = useState<string | null>(null);
+  const [draftRuleWindows, setDraftRuleWindows] = useState<Record<string, number>>({});
 
   const costSummary = computeCostSummary(traces, disputes.length);
 
@@ -1022,52 +1025,176 @@ export const AdminPanelPage: React.FC = () => {
         );
       })()}
 
-      {/* 6. NETWORK RULES */}
+      {/* 6. NETWORK RULES (Versioned Change & Reviewer Approval) */}
       {tab === 'RULES' && (
         <div className="space-y-4">
+          <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-3 text-xs text-blue-900">
+            <strong>Governed Rule Versioning:</strong> Proposing a filing-window update creates a
+            new versioned draft (<span className="font-mono">v+1</span>), identifies affected open
+            cases, requires authorized reviewer approval before activation, and writes to the audit
+            changelog.
+          </div>
+
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
             <table className="w-full text-left text-xs">
               <thead className="text-slate-600 border-b border-slate-200 bg-slate-50">
                 <tr>
                   <th className="p-3">Network</th>
                   <th className="p-3">Code</th>
+                  <th className="p-3">Version</th>
                   <th className="p-3">Description</th>
                   <th className="p-3">Filing Window (Days)</th>
                   <th className="p-3">Mandatory Evidence</th>
+                  <th className="p-3">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rules.slice(0, 12).map((r) => (
-                  <tr key={r.id}>
-                    <td className="p-3 font-semibold text-slate-900">{r.network}</td>
-                    <td className="p-3 font-mono font-semibold text-blue-800">{r.reasonCode}</td>
-                    <td className="p-3 text-slate-700">{r.description}</td>
-                    <td className="p-3">
-                      <input
-                        type="number"
-                        value={r.filingWindowDays}
-                        onChange={(e) =>
-                          updateNetworkRule(r.id, { filingWindowDays: Number(e.target.value) })
-                        }
-                        className="w-20 rounded bg-slate-50 border border-slate-300 px-2 py-1 text-slate-900"
-                      />
-                    </td>
-                    <td className="p-3 text-slate-500">{r.requiredEvidence.join(', ')}</td>
-                  </tr>
-                ))}
+                {rules.slice(0, 12).map((r) => {
+                  const draftVal = draftRuleWindows[r.id] ?? r.filingWindowDays;
+                  const changed = draftVal !== r.filingWindowDays && draftVal > 0;
+                  return (
+                    <tr key={r.id}>
+                      <td className="p-3 font-semibold text-slate-900">{r.network}</td>
+                      <td className="p-3 font-mono font-semibold text-blue-800">{r.reasonCode}</td>
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[11px] text-slate-700">
+                          v{r.version ?? 1}
+                        </span>
+                      </td>
+                      <td className="p-3 text-slate-700">{r.description}</td>
+                      <td className="p-3">
+                        <input
+                          type="number"
+                          min={1}
+                          value={draftVal}
+                          onChange={(e) =>
+                            setDraftRuleWindows((prev) => ({
+                              ...prev,
+                              [r.id]: Number(e.target.value),
+                            }))
+                          }
+                          className="w-20 rounded bg-slate-50 border border-slate-300 px-2 py-1 text-slate-900"
+                        />
+                      </td>
+                      <td className="p-3 text-slate-500">{r.requiredEvidence.join(', ')}</td>
+                      <td className="p-3">
+                        <button
+                          type="button"
+                          disabled={!changed}
+                          onClick={() => proposeNetworkRuleChange(r.id, draftVal)}
+                          className="px-2.5 py-1 rounded bg-blue-800 hover:bg-blue-900 disabled:opacity-40 text-[11px] font-semibold text-white transition-colors"
+                        >
+                          Propose v{(r.version ?? 1) + 1}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
+          {/* Pending Rule Change Approvals & Impacted Open Cases */}
+          <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
+            <div className="text-xs font-semibold text-slate-900">
+              Versioned Rule Change Requests ({pendingRuleChanges.length})
+            </div>
+            {pendingRuleChanges.length === 0 ? (
+              <div className="text-xs text-slate-500">
+                Modify a filing window above and click &ldquo;Propose v2&rdquo; to create a
+                versioned change request and inspect affected open cases.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {pendingRuleChanges.map((req) => (
+                  <div
+                    key={req.id}
+                    className="rounded-lg border border-slate-200 bg-slate-50 p-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-semibold text-blue-800">
+                          {req.network} {req.reasonCode}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-white border border-slate-200 font-mono text-[11px]">
+                          v{req.currentVersion} → v{req.proposedVersion}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                            req.status === 'APPROVED'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : req.status === 'REJECTED'
+                              ? 'bg-red-50 text-red-700 border border-red-200'
+                              : 'bg-amber-50 text-amber-800 border border-amber-200'
+                          }`}
+                        >
+                          {req.status}
+                        </span>
+                      </div>
+                      <div className="text-slate-700">
+                        Filing window: <strong>{req.oldFilingWindowDays}d</strong> →{' '}
+                        <strong>{req.newFilingWindowDays}d</strong> • Proposed by{' '}
+                        {req.proposedByName}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Affected open cases: <strong>{req.affectedOpenCaseRefs.length}</strong>
+                        {req.affectedOpenCaseRefs.length > 0 &&
+                          ` (${req.affectedOpenCaseRefs.slice(0, 5).join(', ')}${
+                            req.affectedOpenCaseRefs.length > 5 ? ', …' : ''
+                          })`}
+                      </div>
+                    </div>
+
+                    {req.status === 'PENDING_APPROVAL' ? (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            reviewNetworkRuleChange(
+                              req.id,
+                              'APPROVED',
+                              'Conduct & Compliance Reviewer'
+                            )
+                          }
+                          className="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-800 text-[11px] font-semibold text-white"
+                        >
+                          Approve &amp; Activate v{req.proposedVersion}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            reviewNetworkRuleChange(
+                              req.id,
+                              'REJECTED',
+                              'Conduct & Compliance Reviewer'
+                            )
+                          }
+                          className="px-3 py-1.5 rounded bg-white hover:bg-red-50 text-[11px] font-semibold text-red-700 border border-red-200"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="text-[11px] text-slate-500">
+                        Reviewed by {req.reviewedByName}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 shadow-xs">
-            <div className="text-xs font-semibold text-slate-900">Rule Changelog</div>
+            <div className="text-xs font-semibold text-slate-900">Rule Audit Changelog</div>
             {ruleChangelog.length === 0 ? (
-              <div className="text-xs text-slate-500">Edit a filing window above to log a change.</div>
+              <div className="text-xs text-slate-500">
+                No rule changes audited yet. Approve or reject a proposed version above.
+              </div>
             ) : (
               ruleChangelog.map((c) => (
                 <div key={c.id} className="text-xs text-slate-700">
-                  [{c.network} {c.reasonCode}] {c.field}: {c.oldValue} → {c.newValue} (by{' '}
-                  {c.actorName})
+                  [{c.network} {c.reasonCode}] {c.field}: {c.oldValue} → {c.newValue} ({c.actorName})
                 </div>
               ))
             )}

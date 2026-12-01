@@ -228,6 +228,24 @@ export interface NetworkRule {
   filingWindowDays: number;
   requiredEvidence: EvidenceType[];
   representmentWindowDays: number;
+  version?: number;
+}
+
+export interface NetworkRuleChangeRequest {
+  id: string;
+  ruleId: string;
+  network: CardNetwork;
+  reasonCode: string;
+  currentVersion: number;
+  proposedVersion: number;
+  oldFilingWindowDays: number;
+  newFilingWindowDays: number;
+  affectedOpenCaseRefs: string[];
+  proposedByName: string;
+  proposedAt: string;
+  status: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+  reviewedByName?: string;
+  reviewedAt?: string;
 }
 
 export interface NetworkRuleChange {

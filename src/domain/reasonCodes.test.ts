@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { scoreBacktest, suggestReasonCodeForDispute } from './reasonCodes';
+import {
+  evaluateIndependentDataset,
+  scoreBacktest,
+  suggestReasonCodeForDispute,
+} from './reasonCodes';
 import type { HistoricalBacktestCase, NetworkRule } from './types';
 
 const RULES: NetworkRule[] = [
@@ -76,5 +80,15 @@ describe('Reason-Code Scoring & Backtest', () => {
     expect(scorecard.agentWins).toBe(2);
     expect(scorecard.lossesPreventedCount).toBe(1);
     expect(scorecard.totalValueSavedInr).toBe(8000);
+  });
+
+  it('evaluates independent dataset with accuracy, precision, recall, and failure examples', () => {
+    const evalRes = evaluateIndependentDataset(RULES);
+    expect(evalRes.totalCases).toBe(24);
+    expect(evalRes.incorrectCount).toBeGreaterThan(0);
+    expect(evalRes.failureExamples.length).toBe(evalRes.incorrectCount);
+    expect(evalRes.accuracyPct).toBeGreaterThan(0);
+    expect(evalRes.macroPrecisionPct).toBeGreaterThan(0);
+    expect(evalRes.macroRecallPct).toBeGreaterThan(0);
   });
 });

@@ -18,6 +18,7 @@ import type {
   MonthlyMetric,
   NetworkRule,
   NetworkRuleChange,
+  NetworkRuleChangeRequest,
   OmbudsmanRecord,
   PromptVersion,
   Role,
@@ -74,6 +75,7 @@ interface AppState {
   ombudsmanRecords: OmbudsmanRecord[];
   rules: NetworkRule[];
   ruleChangelog: NetworkRuleChange[];
+  pendingRuleChanges: NetworkRuleChangeRequest[];
   agents: AgentDefinition[];
   agentRuns: AgentRun[];
   traces: TraceRecord[];
@@ -137,6 +139,8 @@ interface AppState {
   toggleAgentEnabled: (agentId: string) => void;
   updateSettings: (patch: Partial<AppSettings>) => void;
   updateNetworkRule: (ruleId: string, patch: Partial<Pick<NetworkRule, 'filingWindowDays' | 'representmentWindowDays' | 'requiredEvidence' | 'description'>>) => void;
+  proposeNetworkRuleChange: (ruleId: string, newFilingWindowDays: number) => void;
+  reviewNetworkRuleChange: (requestId: string, decision: 'APPROVED' | 'REJECTED', reviewerName?: string) => void;
   addPromptDraft: (agentId: string, systemPrompt: string, variables: string[]) => void;
   approvePromptVersion: (promptId: string, secondAdminName: string) => void;
   updateLockedTemplate: (templateId: string, subject: string, body: string) => void;
@@ -208,6 +212,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   ombudsmanRecords: initialBundle.ombudsmanRecords,
   rules: initialBundle.rules,
   ruleChangelog: [],
+  pendingRuleChanges: [],
   agents: INITIAL_AGENTS,
   agentRuns: [],
   traces: [],
@@ -649,6 +654,111 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
+  proposeNetworkRuleChange: (ruleId, newFilingWindowDays) => {
+    const state = get();
+    const existing = state.rules.find((r) => r.id === ruleId);
+    if (!existing || existing.filingWindowDays === newFilingWindowDays) return;
+
+    const terminalStates = new Set<DisputeState>([
+      'CLOSED',
+      'DEFLECTED_BY_MERCHANT_CLARITY',
+      'RESOLVED_CREDITED',
+      'RESOLVED_DEBITED',
+    ]);
+    const affectedOpenCaseRefs = state.disputes
+      .filter(
+        (d) =>
+          !terminalStates.has(d.state) &&
+          d.network === existing.network &&
+          d.reasonCode === existing.reasonCode
+      )
+      .map((d) => d.caseRef);
+
+    const currentVersion = existing.version ?? 1;
+    const req: NetworkRuleChangeRequest = {
+      id: `rcr_${Date.now()}`,
+      ruleId,
+      network: existing.network,
+      reasonCode: existing.reasonCode,
+      currentVersion,
+      proposedVersion: currentVersion + 1,
+      oldFilingWindowDays: existing.filingWindowDays,
+      newFilingWindowDays,
+      affectedOpenCaseRefs,
+      proposedByName: state.currentUser?.name ?? 'Network Operations Admin',
+      proposedAt: state.settings.simulatedNowIso,
+      status: 'PENDING_APPROVAL',
+    };
+
+    set({
+      pendingRuleChanges: [req, ...state.pendingRuleChanges],
+    });
+  },
+
+  reviewNetworkRuleChange: (requestId, decision, reviewerName) => {
+    const state = get();
+    const req = state.pendingRuleChanges.find((r) => r.id === requestId);
+    if (!req || req.status !== 'PENDING_APPROVAL') return;
+    const actor = reviewerName ?? 'Authorized Compliance Reviewer';
+    const reviewedAt = state.settings.simulatedNowIso;
+
+    const updatedRequests = state.pendingRuleChanges.map((r) =>
+      r.id === requestId
+        ? { ...r, status: decision, reviewedByName: actor, reviewedAt }
+        : r
+    );
+
+    if (decision === 'REJECTED') {
+      set({
+        pendingRuleChanges: updatedRequests,
+        ruleChangelog: [
+          {
+            id: `chg_${Date.now()}_rej`,
+            timestamp: reviewedAt,
+            actorName: actor,
+            network: req.network,
+            reasonCode: req.reasonCode,
+            field: `v${req.proposedVersion} filingWindowDays (REJECTED)`,
+            oldValue: `${req.oldFilingWindowDays}d`,
+            newValue: `${req.newFilingWindowDays}d (${req.affectedOpenCaseRefs.length} open cases unaffected)`,
+          },
+          ...state.ruleChangelog,
+        ],
+      });
+      return;
+    }
+
+    const updatedRules = state.rules.map((r) =>
+      r.id === req.ruleId
+        ? { ...r, filingWindowDays: req.newFilingWindowDays, version: req.proposedVersion }
+        : r
+    );
+    const sweptDisputes = applyDeadlineSweep(
+      state.disputes,
+      state.settings.simulatedNowIso,
+      updatedRules
+    );
+
+    set({
+      rules: updatedRules,
+      disputes: sweptDisputes,
+      pendingRuleChanges: updatedRequests,
+      ruleChangelog: [
+        {
+          id: `chg_${Date.now()}_app`,
+          timestamp: reviewedAt,
+          actorName: `${req.proposedByName} → Approved by ${actor}`,
+          network: req.network,
+          reasonCode: req.reasonCode,
+          field: `v${req.currentVersion} → v${req.proposedVersion} filingWindowDays`,
+          oldValue: `${req.oldFilingWindowDays}d`,
+          newValue: `${req.newFilingWindowDays}d (${req.affectedOpenCaseRefs.length} open cases re-evaluated)`,
+        },
+        ...state.ruleChangelog,
+      ],
+    });
+  },
+
   addPromptDraft: (agentId, systemPrompt, variables) => {
     const state = get();
     const existing = state.prompts.filter((p) => p.agentId === agentId);
@@ -748,6 +858,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       ombudsmanRecords: bundle.ombudsmanRecords,
       rules: bundle.rules,
       ruleChangelog: [],
+      pendingRuleChanges: [],
       agentRuns: [],
       traces: [],
       batchExports: [],

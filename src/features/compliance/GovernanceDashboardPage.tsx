@@ -253,6 +253,89 @@ export const GovernanceDashboardPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Decision & Ownership Governance Matrix */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Decision &amp; Ownership Matrix (Accountability Model)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Clear separation of duties across workflow execution, conduct policy, fraud
+              escalation, network rule changes, and final human authorization.
+            </p>
+          </div>
+          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
+            Maker-Checker &amp; RBAC Enforced
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="text-slate-500 border-b border-slate-200 bg-slate-50">
+              <tr>
+                <th className="py-2 px-3">Stakeholder / Function</th>
+                <th className="py-2 px-3">Primary Ownership</th>
+                <th className="py-2 px-3">Decision Scope &amp; Controls</th>
+                <th className="py-2 px-3">App Role(s)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Operations</td>
+                <td className="py-2.5 px-3 font-medium text-blue-800">Workflow Ownership</td>
+                <td className="py-2.5 px-3">
+                  Queue triage, 17:00 IST cut-off monitoring, evidence completeness, and daily batch
+                  scheduling.
+                </td>
+                <td className="py-2.5 px-3 font-mono text-[11px]">
+                  BRANCH_STAFF, DISPUTE_ANALYST, OPS_SUPERVISOR
+                </td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Legal and Conduct</td>
+                <td className="py-2.5 px-3 font-medium text-emerald-700">Policy Approval</td>
+                <td className="py-2.5 px-3">
+                  Owns locked customer letter templates, enforces freeform AI chat ban, and audits
+                  RBI T+10/T+90 compliance.
+                </td>
+                <td className="py-2.5 px-3 font-mono text-[11px]">COMPLIANCE_REVIEWER</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Fraud Risk</td>
+                <td className="py-2.5 px-3 font-medium text-red-700">Fraud Escalation</td>
+                <td className="py-2.5 px-3">
+                  Reviews <span className="font-mono">FRAUD_HANDOFF</span> cases, confirms card
+                  compromise, and triages adversarial/blocked emails.
+                </td>
+                <td className="py-2.5 px-3 font-mono text-[11px]">FRAUD_RISK_ANALYST</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Network Operations</td>
+                <td className="py-2.5 px-3 font-medium text-indigo-700">
+                  Reason-Code &amp; Network-Rule Changes
+                </td>
+                <td className="py-2.5 px-3">
+                  Proposes filing-window and evidence-rule updates, creates versioned rules, and
+                  assesses open-case impact.
+                </td>
+                <td className="py-2.5 px-3 font-mono text-[11px]">ADMINISTRATOR</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 px-3 font-semibold text-slate-900">Human Approver</td>
+                <td className="py-2.5 px-3 font-medium text-amber-700">Final Authorization</td>
+                <td className="py-2.5 px-3">
+                  Dual-control sign-off on &ge; ₹5,000 provisional credits, reason-code overrides,
+                  batch filings, and rule activations.
+                </td>
+                <td className="py-2.5 px-3 font-mono text-[11px]">
+                  OPS_SUPERVISOR, COMPLIANCE_REVIEWER
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {/* Locked Template Status */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-xs">
         <div className="flex items-center justify-between">
