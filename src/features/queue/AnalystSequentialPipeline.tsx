@@ -194,6 +194,22 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
           'PROVISIONAL_CREDIT_DECISION',
           `Critic Orchestrator: auto-verified (<₹40,000, all >90%, Reason ${sug.reasonCode})`
         );
+        const latestAfterPc = useAppStore.getState().disputes.find((d) => d.id === dispute.id);
+        if (
+          latestAfterPc &&
+          latestAfterPc.provisionalCredit.status !== 'APPLIED' &&
+          currentUser
+        ) {
+          const pcUpdated = await disputeService.applyProvisionalCreditDecision({
+            dispute: latestAfterPc,
+            actorId: currentUser.id,
+            actorName: 'Critic Orchestrator Agent',
+            actorRole: currentUser.role,
+            requiresSupervisor: false,
+            nowIso: settings.simulatedNowIso,
+          });
+          updateDispute(pcUpdated);
+        }
         transitionDisputeState(
           dispute.id,
           'EVIDENCE_GATHERING',
