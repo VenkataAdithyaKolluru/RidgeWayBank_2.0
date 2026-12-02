@@ -348,11 +348,22 @@ export function generateSeedData(seed = 20261129): SeedDataBundle {
 
   const CHANNELS = ['CUSTOMER_APP', 'CONTACT_CENTRE', 'BRANCH', 'EMAIL'] as const;
 
+  const pickWeightedCategory = (): DisputeCategory => {
+    const r = rng();
+    if (r < 0.31) return 'UNRECOGNISED';
+    if (r < 0.52) return 'GOODS_NOT_RECEIVED';
+    if (r < 0.68) return 'FRAUD_UNAUTHORISED';
+    if (r < 0.79) return 'DUPLICATE_CHARGE';
+    if (r < 0.88) return 'DEFECTIVE_OR_NOT_AS_DESCRIBED';
+    if (r < 0.95) return 'SUBSCRIPTION_CANCELLED';
+    return 'ATM_OR_CASH_DISPENSE';
+  };
+
   const disputes: Dispute[] = Array.from({ length: 300 }, (_, idx) => {
     const tx = transactions[idx]!;
     const cust = customers.find((c) => c.id === tx.customerId)!;
     const state = ALL_STATES[idx % ALL_STATES.length]!;
-    const category = CATEGORIES[idx % CATEGORIES.length]!;
+    const category = pickWeightedCategory();
     const cardInPossession: CardPossession =
       category === 'FRAUD_UNAUTHORISED' ? 'NO' : idx % 7 === 0 ? 'NOT_SURE' : 'YES';
     const suggestion = suggestReasonCodeForDispute(
