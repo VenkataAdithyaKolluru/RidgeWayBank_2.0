@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Bot, Check, Edit3, X, Loader2, AlertTriangle } from 'lucide-react';
 import type { AgentRecommendation, NetworkRule } from '../domain/types';
+import { AgentReasoningToggle } from './InlineAgentStatus';
 
 export const AgentRecommendationCard: React.FC<{
   recommendation: AgentRecommendation;
@@ -41,36 +42,53 @@ export const AgentRecommendationCard: React.FC<{
     const isRejected = recommendation.status === 'REJECTED';
     return (
       <div
-        className={`rounded-lg border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+        className={`rounded-lg border px-3.5 py-2.5 space-y-2 text-xs ${
           isRejected
             ? 'border-slate-200 bg-slate-50 text-slate-500'
             : 'border-emerald-200 bg-emerald-50/50 text-slate-800'
         }`}
       >
-        <div className="flex items-center gap-2">
-          {isRejected ? (
-            <X className="w-3.5 h-3.5 text-slate-400" />
-          ) : (
-            <Check className="w-3.5 h-3.5 text-emerald-600" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            {isRejected ? (
+              <X className="w-3.5 h-3.5 text-slate-400" />
+            ) : (
+              <Check className="w-3.5 h-3.5 text-emerald-600" />
+            )}
+            <span className="font-semibold">
+              {isRejected
+                ? 'Agent reason-code suggestion rejected'
+                : `Reason Code ${recommendation.suggestedReasonCode} — ${recommendation.suggestedReasonDescription}`}
+            </span>
+            <span className="text-[11px] px-1.5 py-0.2 rounded bg-white border border-slate-200 text-slate-600 font-medium">
+              {recommendation.status}
+            </span>
+          </div>
+          {!disabled && (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-800 hover:underline"
+            >
+              <Edit3 className="w-3 h-3" /> Override Code
+            </button>
           )}
-          <span className="font-semibold">
-            {isRejected
-              ? 'Agent reason-code suggestion rejected'
-              : `Reason Code ${recommendation.suggestedReasonCode} — ${recommendation.suggestedReasonDescription}`}
-          </span>
-          <span className="text-[11px] px-1.5 py-0.2 rounded bg-white border border-slate-200 text-slate-600 font-medium">
-            {recommendation.status}
-          </span>
         </div>
-        {!disabled && (
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-800 hover:underline"
-          >
-            <Edit3 className="w-3 h-3" /> Override Code
-          </button>
-        )}
+        <AgentReasoningToggle
+          title="Reason-Code Agent Reasoning"
+          reasoning={recommendation.clarityExplanation}
+          badges={[
+            `${Math.round(recommendation.confidence * 100)}% confidence`,
+            recommendation.status,
+          ]}
+          details={[
+            { label: 'Agent', value: recommendation.agentId },
+            { label: 'Run ID', value: recommendation.runId },
+            ...(recommendation.overrideJustification
+              ? [{ label: 'Override Justification', value: recommendation.overrideJustification }]
+              : []),
+          ]}
+        />
       </div>
     );
   }
@@ -113,6 +131,16 @@ export const AgentRecommendationCard: React.FC<{
           All mandatory evidence attached (Ready to File).
         </div>
       )}
+
+      <AgentReasoningToggle
+        title="Why did Reason-Code Agent suggest this?"
+        reasoning={recommendation.clarityExplanation}
+        badges={[`${Math.round(recommendation.confidence * 100)}% confidence`]}
+        details={[
+          { label: 'Agent', value: recommendation.agentId },
+          { label: 'Run ID', value: recommendation.runId },
+        ]}
+      />
 
       {editing ? (
         <div className="space-y-2.5 bg-white p-3 rounded-md border border-slate-200">

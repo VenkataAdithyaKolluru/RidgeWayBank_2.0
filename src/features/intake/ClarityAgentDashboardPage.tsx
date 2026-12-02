@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../../state/useAppStore';
 import { StatusBadge } from '../../components/StatusBadge';
+import { AgentReasoningToggle } from '../../components/InlineAgentStatus';
 
 export const ClarityAgentDashboardPage: React.FC = () => {
   const { disputes, setSelectedDisputeId } = useAppStore();
@@ -251,10 +252,21 @@ export const ClarityAgentDashboardPage: React.FC = () => {
               </div>
 
               {/* Customer Responses & Recognition Status */}
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1 text-xs text-slate-700">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2 text-xs text-slate-700">
                 <div className="font-semibold text-slate-900">
                   Customer Responses &amp; Recognition Status
                 </div>
+                <AgentReasoningToggle
+                  title="Clarity AI Agent Reasoning"
+                  reasoning={
+                    selectedDispute.clarityPacket?.customerDecision === 'APPROVED_RECOGNISED'
+                      ? `Presented verified trading name "${selectedDispute.clarityPacket?.brandName}", location "${selectedDispute.clarityPacket?.address}", and ${selectedDispute.authMethod} context; customer confirmed recognition, so Clarity Agent deflected the case before operator intake.`
+                      : selectedDispute.clarityPacket?.customerDecision === 'REJECTED_DISPUTED'
+                      ? `Presented merchant clarity card for "${selectedDispute.rawDescriptor}" (${selectedDispute.clarityPacket?.brandName}); customer did not recognise the charge, so Clarity Agent routed the verified packet and evidence to Dispute Operator queue.`
+                      : `Awaiting customer confirmation on the Merchant Clarity verification packet for "${selectedDispute.rawDescriptor}".`
+                  }
+                  badges={[selectedDispute.clarityPacket?.customerDecision ?? 'PENDING']}
+                />
                 <div className="text-[11px] space-y-0.5">
                   <div>
                     <strong>Stated Reason:</strong>{' '}

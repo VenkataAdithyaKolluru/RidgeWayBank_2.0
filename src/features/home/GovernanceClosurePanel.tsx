@@ -12,6 +12,7 @@ import { useAppStore } from '../../state/useAppStore';
 import { renderLockedTemplate } from '../../services/disputeService';
 import { StatusBadge } from '../../components/StatusBadge';
 import { DisputeTimeline } from '../../components/DisputeTimeline';
+import { AgentReasoningToggle } from '../../components/InlineAgentStatus';
 import type { Dispute, DisputeState } from '../../domain/types';
 
 type ClosureBucket = 'POST_FILING' | 'FINAL_DECISION' | 'LETTER_SENT' | 'CLOSED';
@@ -404,18 +405,34 @@ export const GovernanceClosurePanel: React.FC<Props> = ({ onStatusMsg }) => {
               </div>
 
               {POST_FILING_STATES.includes(selected.state) && (
-                <div className="rounded-xl border border-[#DDD6FE] bg-white p-3.5 text-xs text-[#4B4766] flex items-center gap-2">
-                  <Bot className="w-4 h-4 text-[#7C3AED] shrink-0" />
-                  <span>
-                    Monitoring network representment window — <strong>Auto-Closure Agent</strong>{' '}
-                    will automatically resolve, issue the Zod-validated Locked Letter, and close
-                    this dispute.
-                  </span>
+                <div className="rounded-xl border border-[#DDD6FE] bg-white p-3.5 text-xs text-[#4B4766] space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Bot className="w-4 h-4 text-[#7C3AED] shrink-0" />
+                    <span>
+                      Monitoring network representment window — <strong>Auto-Closure Agent</strong>{' '}
+                      will automatically resolve, issue the Zod-validated Locked Letter, and close
+                      this dispute.
+                    </span>
+                  </div>
+                  <AgentReasoningToggle
+                    title="Auto-Closure Agent Decision Logic"
+                    reasoning={`Evaluates representment window for ${selected.network} ${selected.reasonCode} and checks authentication (${selected.authMethod}). If PRE_ARBITRATION with 3DS authentication, transitions to RESOLVED_DEBITED and reverses provisional credit; otherwise credits in customer favor (RESOLVED_CREDITED) and issues the Zod-validated Locked Letter.`}
+                    badges={[selected.state, selected.authMethod]}
+                  />
                 </div>
               )}
 
               {FINAL_DECISION_STATES.includes(selected.state) && lockedTemplatePreview && (
                 <div className="rounded-xl border border-[#DDD6FE] bg-white p-3.5 space-y-3">
+                  <AgentReasoningToggle
+                    title="Auto-Closure Final Decision Reasoning"
+                    reasoning={
+                      selected.state === 'RESOLVED_DEBITED'
+                        ? `Resolved in merchant favor (RESOLVED_DEBITED) because ${selected.authMethod} authentication and representment evidence held up under ${selected.network} ${selected.reasonCode}; provisional credit (${selected.provisionalCredit.status}) is reversed and the locked debit-reversal letter is queued.`
+                        : `Resolved in cardholder favor (RESOLVED_CREDITED) under ${selected.network} ${selected.reasonCode}; provisional credit is finalized and the Zod-validated credit confirmation letter is ready.`
+                    }
+                    badges={[selected.state, `PC: ${selected.provisionalCredit.status}`]}
+                  />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-xs font-bold text-[#1E1B3A] flex items-center gap-1.5">
                       <FileCheck className="w-4 h-4 text-[#7C3AED]" />

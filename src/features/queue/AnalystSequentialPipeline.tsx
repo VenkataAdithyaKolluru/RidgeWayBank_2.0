@@ -22,6 +22,7 @@ import {
 import { getMissingEvidence } from '../../domain/stateMachine';
 import { DisputeTimeline } from '../../components/DisputeTimeline';
 import { DualClockCard } from '../../components/DualClockCard';
+import { AgentReasoningToggle } from '../../components/InlineAgentStatus';
 import type { Dispute } from '../../domain/types';
 
 interface StageState {
@@ -334,7 +335,7 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
 
       {criticDecisionNote && (
         <div
-          className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium flex items-center gap-2 ${
+          className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium space-y-2 ${
             routingDecision === 'AUTO_BATCH'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
               : routingDecision === 'APPROVAL_REQUIRED_REASON_CODE' ||
@@ -343,17 +344,24 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
               : 'border-blue-200 bg-blue-50 text-blue-900'
           }`}
         >
-          <Sparkles
-            className={`w-4 h-4 shrink-0 ${
-              routingDecision === 'AUTO_BATCH'
-                ? 'text-emerald-700'
-                : routingDecision === 'APPROVAL_REQUIRED_REASON_CODE' ||
-                  routingDecision === 'APPROVAL_REQUIRED_HIGH_VALUE'
-                ? 'text-amber-700'
-                : 'text-blue-800'
-            }`}
+          <div className="flex items-center gap-2">
+            <Sparkles
+              className={`w-4 h-4 shrink-0 ${
+                routingDecision === 'AUTO_BATCH'
+                  ? 'text-emerald-700'
+                  : routingDecision === 'APPROVAL_REQUIRED_REASON_CODE' ||
+                    routingDecision === 'APPROVAL_REQUIRED_HIGH_VALUE'
+                  ? 'text-amber-700'
+                  : 'text-blue-800'
+              }`}
+            />
+            <span>{criticDecisionNote}</span>
+          </div>
+          <AgentReasoningToggle
+            title="Critic Orchestrator Routing Reasoning"
+            reasoning={`Evaluated all 4 stage Critic scores (${Math.round((s1.confidence ?? 0.96) * 100)}%, ${Math.round((s2.confidence ?? 0.8) * 100)}%, ${Math.round((s3.confidence ?? 0.9) * 100)}%), disputed amount ₹${dispute.amountInr.toLocaleString('en-IN')} against the ₹40,000 Maker-Checker threshold, and reason-code eligibility (${dispute.network} ${dispute.reasonCode}). Decision: ${routingDecision ?? 'PIPELINE_EVALUATION'}.`}
+            badges={[routingDecision ?? 'CRITIC_ROUTING', `₹${dispute.amountInr.toLocaleString('en-IN')}`]}
           />
-          <span>{criticDecisionNote}</span>
         </div>
       )}
 
@@ -366,6 +374,11 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
           {badgeFor(s1)}
         </div>
         <p className="text-xs text-slate-600">{s1.summary ?? 'Verifying merchant clarity...'}</p>
+        <AgentReasoningToggle
+          title="Stage 1: Merchant Clarity Agent Reasoning"
+          reasoning={`Resolved raw descriptor "${dispute.rawDescriptor}" to verified merchant "${dispute.merchantName}" in ${dispute.merchantCity} (${dispute.merchantCategory}) with ${dispute.authMethod} authentication and evaluated dual network/RBI clocks.`}
+          badges={[`Confidence ${Math.round((s1.confidence ?? 0.96) * 100)}%`]}
+        />
         <DualClockCard dispute={dispute} nowIso={settings.simulatedNowIso} rules={rules} />
         <details className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
           <summary className="cursor-pointer font-semibold text-blue-800">
@@ -386,6 +399,11 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
           {badgeFor(s2)}
         </div>
         <p className="text-xs text-slate-600">{s2.summary ?? 'Waiting for Stage 1...'}</p>
+        <AgentReasoningToggle
+          title="Stage 2: Evidence & Critic Reasoning"
+          reasoning={`Checked ${dispute.evidence.length} uploaded document(s) against the ${dispute.requiredEvidence.length} mandatory evidence types (${dispute.requiredEvidence.join(', ') || 'none'}) required by ${dispute.network} rules.`}
+          badges={[`Critic ${Math.round((s2.confidence ?? 0.8) * 100)}%`]}
+        />
         <div className="flex flex-wrap gap-1.5">
           {dispute.requiredEvidence.map((req) => {
             const attached = dispute.evidence.some((e) => e.type === req);
@@ -424,6 +442,11 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
           {badgeFor(s3)}
         </div>
         <p className="text-xs text-slate-600">{s3.summary ?? 'Waiting for Stage 2...'}</p>
+        <AgentReasoningToggle
+          title="Stage 3: Backend Transaction Verification Reasoning"
+          reasoning={`Cross-checked ${dispute.transactionId} (${dispute.network} ${dispute.maskedPan}, ${dispute.authMethod}, ₹${dispute.amountInr.toLocaleString('en-IN')}) against warehouse ledger records and evaluated high-value risk tier (> ₹45k threshold check).`}
+          badges={[`Critic ${Math.round((s3.confidence ?? 0.9) * 100)}%`]}
+        />
         {(() => {
           const tx = transactions.find((t) => t.id === dispute.transactionId);
           return (
@@ -525,6 +548,20 @@ export const AnalystSequentialPipeline: React.FC<Props> = ({
               <div>
                 <span className="text-slate-500 block">Description</span>
                 <span className="text-slate-700">{sug.description}</span>
+              </div>
+              <div className="sm:col-span-3 pt-1">
+                <AgentReasoningToggle
+                  title="Stage 4: Reason-Code & Routing Reasoning"
+                  reasoning={sug.rationale}
+                  badges={[
+                    `${dispute.network} ${sug.reasonCode}`,
+                    isAutoBatchEligibleReasonCode(sug.reasonCode) ? 'Auto-Batch Eligible' : 'Approval Required',
+                  ]}
+                  details={[
+                    { label: 'Card in Possession', value: dispute.cardInPossession },
+                    { label: 'Auth Method', value: dispute.authMethod },
+                  ]}
+                />
               </div>
             </div>
           );

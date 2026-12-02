@@ -26,6 +26,7 @@ import { agentRunner } from '../../services/agentRunner';
 import { cardPlatformService } from '../../services/cardPlatform';
 import { StatusBadge } from '../../components/StatusBadge';
 import { DisputeTimeline } from '../../components/DisputeTimeline';
+import { AgentReasoningToggle } from '../../components/InlineAgentStatus';
 import { ActionButton, CardWrapper, PillTabs } from '../../components/ui';
 import {
   CATEGORY_LABELS,
@@ -1059,6 +1060,26 @@ export const CustomerPortalPage: React.FC = () => {
                   {m.text}
                 </div>
               </div>
+
+              {m.sender === 'BOT' && m.widget && (
+                <div className="mt-1.5 pl-8">
+                  <AgentReasoningToggle
+                    title="Clarity AI Assistant Reasoning"
+                    reasoning={
+                      m.widget === 'MERCHANT_CLARITY'
+                        ? `Matched cryptic billing descriptor "${selectedTx?.rawDescriptor ?? ''}" to verified merchant "${selectedTx?.merchantName ?? ''}" (${selectedTx?.merchantCity ?? ''}) with ${selectedTx?.authMethod ?? ''} context to check recognition before opening a dispute.`
+                        : m.widget === 'DOC_UPLOADER'
+                        ? `Selected mandatory checklist (${requiredEvidence.join(', ') || 'none'}) for ${reasonCodeInfo?.code ?? 'network rules'} and category ${selectedCategory ?? activeIntent} so the submission is complete.`
+                        : m.widget === 'VERIFICATION_SUMMARY'
+                        ? `Compiled verified transaction, category (${selectedCategory ?? 'dispute'}), suggested network code (${reasonCodeInfo?.code ?? 'rule-matched'}), card possession (${cardInPossession}), and ${uploadedDocs.length} uploaded document(s) for final customer confirmation.`
+                        : m.widget === 'HUMAN_HANDOFF'
+                        ? `Detected complex/unmatched intent (${activeIntent}) or explicit escalation request; routing safely to a human specialist per 2025 Conduct Policy.`
+                        : `Classified customer request under intent ${activeIntent} and selected the next guided step (${m.widget.replace(/_/g, ' ')}) without making unconstrained promises.`
+                    }
+                    badges={[activeIntent, m.widget]}
+                  />
+                </div>
+              )}
 
               {/* TX_PICKER */}
               {m.sender === 'BOT' && m.widget === 'TX_PICKER' && phase === 'SELECT_TRANSACTION' && (

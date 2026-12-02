@@ -13,6 +13,7 @@ import { evaluateDualClocks, isOnRbiBreachWatchlist } from '../../domain/deadlin
 import { evaluateProvisionalCreditTier, validateMakerChecker } from '../../domain/permissions';
 import { DualClockCard } from '../../components/DualClockCard';
 import { DisputeTimeline } from '../../components/DisputeTimeline';
+import { AgentReasoningToggle } from '../../components/InlineAgentStatus';
 import type { Dispute } from '../../domain/types';
 
 interface Props {
@@ -101,6 +102,19 @@ export const SupervisorWorkbench: React.FC<Props> = ({
             <div className="text-slate-600">
               Code <span className="font-mono font-bold text-blue-800">{dispute.reasonCode}</span> •{' '}
               {dispute.category.replace(/_/g, ' ')}
+            </div>
+            <div className="pt-1">
+              <AgentReasoningToggle
+                title="Upstream Agent & Governance Reasoning"
+                reasoning={
+                  dispute.aiRecommendation?.clarityExplanation ??
+                  `Matched ${dispute.network} ${dispute.reasonCode} for ${dispute.category.replace(/_/g, ' ')} (${dispute.authMethod}, card in possession: ${dispute.cardInPossession}). ${pcTier.requiresSupervisor ? 'Escalated to Stage-4 Ops Governance Approver due to ₹40,000+ threshold or Maker-Checker policy.' : 'Eligible for Ops Governance batch release.'}`
+                }
+                badges={[
+                  `${dispute.network} ${dispute.reasonCode}`,
+                  pcTier.requiresSupervisor ? 'Maker-Checker Required' : 'Standard Tier',
+                ]}
+              />
             </div>
           </div>
 
