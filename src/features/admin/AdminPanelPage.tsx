@@ -315,13 +315,11 @@ export const AdminPanelPage: React.FC = () => {
                 }}
                 className="mt-1 w-full rounded-md bg-white border border-slate-300 px-3 py-2 text-sm text-slate-900"
               >
-                {agents
-                  .filter((a) => a.type === 'LLM')
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
+                {agents.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({a.type})
+                  </option>
+                ))}
               </select>
             </label>
 
