@@ -1,54 +1,66 @@
 # Ridgeway Bank — Card Disputes Command Center
 
-An interactive, TypeScript-strict prototype of **Ridgeway Bank Card Disputes Command Center**: an agentic enterprise web application for cardholder transaction clarity, statutory RBI SLAs, Critic-verified dispute workflows, and network chargeback lifecycles.
+An enterprise-grade, TypeScript-strict **Card Disputes Command Center** implementing a 4-role RBAC workflow, Clarity AI Assistant (14 intents), Critic-verified dispute orchestration (`< ₹40,000` auto-batch vs. `≥ ₹40,000` Maker-Checker), dual-clock statutory RBI & network SLA tracking, and a backend/database-ready architecture.
 
-## Running & Testing
+**Live Cloud Run URL:** https://ridgeway-disputes-command-center-lo4v42zqvq-el.a.run.app
+
+---
+
+## Quick Start
 
 ```bash
+# 1. Install dependencies
 npm install
-npm run dev
+
+# 2. Configure environment variables for agents, MCP servers & PostgreSQL
+cp .env.example .env
+
+# 3. Run all 11 Vitest suites (32 tests)
 npm test
+
+# 4. Run frontend dev server & backend API server
+npm run dev
+npm run start:server
+
+# 5. Production build
 npm run build
 ```
 
-## Simulated vs. Implemented Boundaries
+---
 
-| Capability | Status in Prototype | Notes |
-|---|---|---|
-| **Dispute State Machine, RBAC & Maker-Checker** | **Implemented** | Enforced in `src/domain/stateMachine.ts`, `src/domain/permissions.ts`, and `src/services/disputeService.ts` with Vitest unit tests. |
-| **Dual-Clock SLA Engine (`17:00 IST` & RBI T+10/T+90)** | **Implemented (Simulated Clock)** | Deterministic cut-off and breach calculations with `+24h` / `+72h` / `Reset` simulated clock controls. |
-| **PCI Guardrail & Prompt-Injection Blocking** | **Implemented** | Regex PAN/CVV redaction and adversarial prompt blocking in `src/domain/pciRedaction.ts` & `src/services/aiGateway.ts`. |
-| **Customer, Transaction & Merchant Data** | **Simulated (Synthetic Seed)** | Deterministic seed (`20261129`): 300 disputes, 40 fictional merchants, 80 tokenised customers (`tok_`), 1,500 transactions. |
-| **LLM Gateway (`BankAIGateway`)** | **Simulated (Mock Adapter)** | Runs deterministically offline with simulated latency and primary/fallback toggles (`VITE_BANK_AI_GATEWAY_URL` stub). |
-| **Card Network Filing & Batch Transport** | **Simulated (CSV Export Preview)** | Generates downloadable `.CSV` batch previews locally instead of calling live Visa/Mastercard/RuPay/Amex APIs or SFTP. |
-| **CRM & Fraud Risk Case Management** | **Simulated** | `FRAUD_HANDOFF` workflow and CRM customer/email intake run locally without external CRM or fraud-system APIs. |
+## Architecture, Backend & Database Readiness
 
-## Mapping Case-Brief Problems to Features
+| Layer | Location | Details |
+| :--- | :--- | :--- |
+| **Frontend SPA (React 18 + TypeScript)** | `src/` | 4-role RBAC UI (`CUSTOMER`, `DISPUTE_OPERATOR`, `OPS_GOVERNANCE_APPROVER`, `PLATFORM_OWNER`), Clarity AI Assistant, Live Architecture visualizer, and Governance Dashboard. |
+| **Backend API & Agent Gateway** | `server/` | `server/index.ts`, `server/routes.ts`, `server/config.ts`, `server/aiGatewayClient.ts`, `server/mcpClient.ts`, and `server/db/client.ts` (`DisputeRepository`). |
+| **PostgreSQL Schema (DDL)** | `db/schema.sql` | 12 normalized tables (`customers`, `merchants`, `transactions`, `disputes`, `evidence_items`, `dispute_timeline_events`, `agent_runs`, `agent_trace_spans`, `prompt_versions`, `locked_templates`, `network_rules`, `mcp_connections`, `daily_batch_manifests`) with `tok_` PCI check constraints and `>= ₹40,000` Maker-Checker SQL constraints. |
+| **Environment Template** | `.env.example` | Configures `BANK_AI_GATEWAY_URL`, `gemini3.5-flash-lite` / `gpt-4o-mini` / `gemini-2.5-pro-critic-gw`, 3 MCP servers (`SSE/mTLS`, `HTTP/OAuth2`, `STDIO`), `DATABASE_URL`, `REDIS_URL`, `CARD_PLATFORM_RATE_LIMIT_RPS=10`, and `OIDC_ISSUER_URL`. |
 
-| Case-Brief Problem | Command Center Feature |
-|---|---|
-| **~9% missed network deadlines (₹19 Cr/yr write-offs)** | Deterministic **Deadline Agent** (`17:00 IST` cut-off), 72h Amber & 24h Red alerts, simulated clock controls, and **Daily Network Batch Exporter** (`.CSV` preview per network). |
-| **~22% representment losses from wrong reason codes** | **Reason-Code & Evidence Agent** + **Synthetic 24-Case Deterministic Evaluation** (accuracy, macro precision/recall, and failure examples) + **60-Case Rule Benchmark**. |
-| **~31% "I don't recognise this transaction" disputes** | **Customer Portal Clarity Gate** + **Clarity Agent Hub** mapping raw descriptors (e.g. `BNDL TECH PVT LTD BLR`) to trading name, category, city, and auth method with live deflection tracking. |
-| **34-day median resolution & 3.4 human touches** | **Risk-Tiered Maker-Checker** (`< ₹5,000` high confidence = 1 analyst; `>= ₹5,000`/override/RBI breach = Operations Supervisor) + Agent-Assist Sidecar. |
-| **RBI Ombudsman complaints (+40%/yr)** | **Dual-Clock SLA Engine** tracking T+10 provisional credit, T+90 final resolution, T+8 / T+75 automatic Breach Watchlist escalation, and 3-working-day zero-liability flag. |
-| **~40% incomplete email disputes** | **Branch Staff Auto-Intake** + Critic confidence routing + mandatory evidence check -> `AWAITING_CUSTOMER_INFO`. |
+### Backend REST Endpoints (`server/routes.ts`)
+- `GET /api/health` — Readiness check reporting AI models, 3 MCP servers, rate limit, and database driver status.
+- `GET /api/disputes` & `GET /api/disputes/:id` — Dispute portfolio and single-case lookup.
+- `POST /api/disputes/:id/agent-run` — Invokes agents through `invokeBankAIGateway` (tool allowlist + PCI redaction + prompt-injection blocking + Phase-2 Critic routing).
+- `POST /api/disputes/:id/provisional-credit` — Enforces four-eyes Maker-Checker on `≥ ₹40,000` disputes.
+- `GET /api/card-platform/status` — Demonstrates the `10 req/s` `TokenBucketRateLimiter` with `CLOUD_WAREHOUSE_CACHE` fallback.
+- `GET /api/governance/metrics` — Computes live RBI `T+10` / `T+90` SLA metrics.
 
-## Dispute Workflow State Machine
+---
 
-`RAISED` → `CATEGORISED` → `PROVISIONAL_CREDIT_DECISION` → `EVIDENCE_GATHERING` → `READY_TO_FILE` → `QUEUED_FOR_DAILY_BATCH` → `FILED_WITH_NETWORK` → `REPRESENTMENT` → `PRE_ARBITRATION` (optional) → `RESOLVED_CREDITED` or `RESOLVED_DEBITED` → `CUSTOMER_LETTER_SENT` → `CLOSED`.
+## 4-Role RBAC Model
 
-- **Provisional Credit Before Evidence**: A dispute can be provisionally credited before evidence is complete; mandatory evidence completeness is enforced before `READY_TO_FILE`.
-- **Provisional Credit Reversal**: Resolving as `RESOLVED_DEBITED` automatically reverses any applied provisional credit, records the reversal event on the timeline, and uses the locked reversal letter template.
-- **Side States**: `AWAITING_CUSTOMER_INFO`, `DEFLECTED_BY_MERCHANT_CLARITY` (terminal), `FRAUD_HANDOFF`, and loopback from `REPRESENTMENT`/`PRE_ARBITRATION` to `EVIDENCE_GATHERING`.
+1. **Customer (`CUSTOMER`)** — `/customer`: Merchant Clarity Gate (`DEFLECTED_BY_MERCHANT_CLARITY`), 14-intent Clarity AI Assistant with persistent draft recovery, evidence upload, and dispute tracking (zero freeform refund promises).
+2. **Dispute Operator (`DISPUTE_OPERATOR`)** — `/home`, `/clarity-agent`, `/intake`, `/email-queue`, `/queue`: Guardrail-protected intake, 4-stage Critic-orchestrated verification pipeline, and reason-code Accept/Edit/Reject workbench.
+3. **Ops Governance Approver (`OPS_GOVERNANCE_APPROVER`)** — `/home`, `/queue`, `/batch`, `/governance`, `/compliance`, `/fraud`: Four-eyes Maker-Checker (`≥ ₹40,000`), Daily `17:00 IST` Network Batch CSV Exporter, Zod-locked compliance templates, Auto-Closure Agent, and read-only `FRAUD_HANDOFF` queue.
+4. **Platform Owner (`PLATFORM_OWNER`)** — `/home`, `/dashboard`, `/architecture`, `/admin`, `/backtest`: Live Architecture visualizer, Agent Registry (9 agents), Prompt Studio (3-sentence dual-admin prompts), 3 MCP servers, tracing, 52k/mo cost projections, and 60-case backtest runner.
 
-## Roles & Governance Ownership (Enforced in UI & `src/services`)
+---
 
-1. **Customer (`CUSTOMER`)**: Mobile-width Customer Portal with proactive Clarity Agent notifications, guided intake, timeline with provisional credit status, and **no freeform AI chat** (Legal & Conduct policy).
-2. **Branch Staff (`BRANCH_STAFF`)**: **Clarity Agent Hub** (live customer re-verification tracking), **Manual Entry**, and **Auto-Intake** (Critic-scored queue).
-3. **Dispute Analyst (`DISPUTE_ANALYST`)**: **Operations Home** & **Disputes Queue** workbench (4-stage dynamic agent verification, low-value `< ₹5,000` PC confirmation, evidence gathering, forwarding to Operations Supervisor).
-4. **Operations Supervisor (`OPS_SUPERVISOR`)**: High-value (`>= ₹5,000`), override, and RBI-breach approvals with strict **maker-checker** (`preparedByUserId !== approvedByUserId`), and **Daily Batch Exporter** (`.CSV` preview).
-5. **Conduct & Compliance Reviewer (`COMPLIANCE_REVIEWER`)**: **Governance Dashboard** (including the **Decision & Ownership Matrix**) and **Locked Templates** owner; not in the per-ticket loop.
-6. **Fraud Risk Analyst (`FRAUD_RISK_ANALYST`)**: Dedicated **Fraud Handoff** view for `FRAUD_HANDOFF` cases and adversarial/blocked emails.
-7. **Executive (`EXECUTIVE`)**: **Business Dashboard** and **Live Architecture** metrics.
-8. **Administrator (`ADMINISTRATOR`)**: **Admin Command** (Agent Registry, Prompt Studio, Models & Settings, Cost Dashboard, Tracing Panel, Versioned Network Rules with reviewer approval & open-case impact, MCP Connections, Synthetic Data Controls) + **Backtest & Synthetic Deterministic Evaluation**.
+## Implemented vs. Simulated Boundaries
+
+| Capability | Prototype Status | Production Target |
+| :--- | :--- | :--- |
+| **State Machine, RBAC, Maker-Checker & Dual Clocks** | **Implemented** | Same TypeScript domain engine (`src/domain/`) |
+| **PCI Redaction, Injection Blocking & 10 req/s Limiter** | **Implemented** | Enforced server-side in `server/aiGatewayClient.ts` & Redis |
+| **Database Layer** | **Schema & Repository Ready** (`db/schema.sql`, `server/db/client.ts`) | PostgreSQL (`Cloud SQL`) via `DATABASE_URL` |
+| **AI Gateway & 3 MCP Servers** | **Adapter & Env Ready** (`.env.example`, `server/mcpClient.ts`) | Vertex AI (`gemini3.5-flash-lite`) + `gpt-4o-mini` + mTLS/OAuth2 MCP |

@@ -1,10 +1,10 @@
-import { generateSeedData } from '../src/data/seed.ts';
 import { evaluateDualClocks } from '../src/domain/deadlines.ts';
 import { validateMakerChecker } from '../src/domain/permissions.ts';
 import { evaluatePhase2CriticRouting, suggestReasonCodeForDispute } from '../src/domain/reasonCodes.ts';
 import { TokenBucketRateLimiter } from '../src/services/rateLimiter.ts';
 import { INITIAL_PROMPTS } from '../src/services/prompts.ts';
 import { invokeBankAIGateway } from './aiGatewayClient.ts';
+import { createDatabaseClient, type DisputeRepository } from './db/client.ts';
 import { getMcpTopology } from './mcpClient.ts';
 import type { ServerConfig } from './config.ts';
 
@@ -14,19 +14,24 @@ export interface ApiResponse {
 }
 
 export class DisputesBackendStore {
-  private readonly seed = generateSeedData();
+  private readonly db: DisputeRepository;
   private readonly rateLimiter: TokenBucketRateLimiter;
 
   constructor(config: ServerConfig) {
+    this.db = createDatabaseClient(config);
     this.rateLimiter = new TokenBucketRateLimiter(config.cardPlatformRateLimitRps);
   }
 
+  public getDatabaseStatus() {
+    return this.db.getStatus();
+  }
+
   public getDisputes() {
-    return this.seed.disputes;
+    return this.db.listDisputes();
   }
 
   public getRules() {
-    return this.seed.rules;
+    return this.db.listNetworkRules();
   }
 
   public tryCardPlatformCall() {
@@ -48,6 +53,7 @@ export async function handleApiRequest(
       body: {
         status: 'ok',
         service: 'ridgeway-disputes-backend',
+        database: store.getDatabaseStatus(),
         agentExecutionMode: config.agentExecutionMode,
         models: {
           primary: config.primaryModel,

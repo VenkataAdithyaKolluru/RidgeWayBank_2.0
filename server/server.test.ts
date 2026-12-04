@@ -11,11 +11,13 @@ describe('Ridgeway Backend API & Agent Gateway', () => {
     expect(res.status).toBe(200);
     const body = res.body as {
       status: string;
+      database: { driver: string; schemaPath: string };
       models: { primary: string; fallback: string; critic: string };
       mcpServers: unknown[];
       freeformCustomerChatDisabled: boolean;
     };
     expect(body.status).toBe('ok');
+    expect(body.database.schemaPath).toBe('db/schema.sql');
     expect(body.models.primary).toBe('gemini3.5-flash-lite');
     expect(body.models.fallback).toBe('gpt-4o-mini');
     expect(body.mcpServers.length).toBe(3);
