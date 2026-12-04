@@ -1,24 +1,63 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useAppStore } from './state/useAppStore';
 import { ThemeProvider } from './state/useTheme';
 import { AppShell, defaultRouteForRole } from './components/AppShell';
 import { RoleGuard } from './components/RoleGuard';
 import { SignInPage } from './features/auth/SignInPage';
-import { CustomerPortalPage } from './features/customer/CustomerPortalPage';
-import { StaffIntakePage } from './features/intake/StaffIntakePage';
-import { DisputesQueuePage } from './features/queue/DisputesQueuePage';
-import { BatchExporterPage } from './features/batch/BatchExporterPage';
-import { ComplianceTemplatesPage } from './features/compliance/ComplianceTemplatesPage';
-import { FraudHandoffPage } from './features/fraud/FraudHandoffPage';
-import { BacktestPage } from './features/backtest/BacktestPage';
-import { AdminPanelPage } from './features/admin/AdminPanelPage';
-import { BusinessDashboardPage } from './features/dashboard/BusinessDashboardPage';
-import { ArchitectureLivePage } from './features/dashboard/ArchitectureLivePage';
-import { OperationsHomePage } from './features/home/OperationsHomePage';
-import { EmailQueuePage } from './features/intake/EmailQueuePage';
-import { ClarityAgentDashboardPage } from './features/intake/ClarityAgentDashboardPage';
-import { GovernanceDashboardPage } from './features/compliance/GovernanceDashboardPage';
+
+const CustomerPortalPage = lazy(() =>
+  import('./features/customer/CustomerPortalPage').then((m) => ({ default: m.CustomerPortalPage }))
+);
+const StaffIntakePage = lazy(() =>
+  import('./features/intake/StaffIntakePage').then((m) => ({ default: m.StaffIntakePage }))
+);
+const DisputesQueuePage = lazy(() =>
+  import('./features/queue/DisputesQueuePage').then((m) => ({ default: m.DisputesQueuePage }))
+);
+const BatchExporterPage = lazy(() =>
+  import('./features/batch/BatchExporterPage').then((m) => ({ default: m.BatchExporterPage }))
+);
+const ComplianceTemplatesPage = lazy(() =>
+  import('./features/compliance/ComplianceTemplatesPage').then((m) => ({
+    default: m.ComplianceTemplatesPage,
+  }))
+);
+const FraudHandoffPage = lazy(() =>
+  import('./features/fraud/FraudHandoffPage').then((m) => ({ default: m.FraudHandoffPage }))
+);
+const BacktestPage = lazy(() =>
+  import('./features/backtest/BacktestPage').then((m) => ({ default: m.BacktestPage }))
+);
+const AdminPanelPage = lazy(() =>
+  import('./features/admin/AdminPanelPage').then((m) => ({ default: m.AdminPanelPage }))
+);
+const BusinessDashboardPage = lazy(() =>
+  import('./features/dashboard/BusinessDashboardPage').then((m) => ({
+    default: m.BusinessDashboardPage,
+  }))
+);
+const ArchitectureLivePage = lazy(() =>
+  import('./features/dashboard/ArchitectureLivePage').then((m) => ({
+    default: m.ArchitectureLivePage,
+  }))
+);
+const OperationsHomePage = lazy(() =>
+  import('./features/home/OperationsHomePage').then((m) => ({ default: m.OperationsHomePage }))
+);
+const EmailQueuePage = lazy(() =>
+  import('./features/intake/EmailQueuePage').then((m) => ({ default: m.EmailQueuePage }))
+);
+const ClarityAgentDashboardPage = lazy(() =>
+  import('./features/intake/ClarityAgentDashboardPage').then((m) => ({
+    default: m.ClarityAgentDashboardPage,
+  }))
+);
+const GovernanceDashboardPage = lazy(() =>
+  import('./features/compliance/GovernanceDashboardPage').then((m) => ({
+    default: m.GovernanceDashboardPage,
+  }))
+);
 
 export const App: React.FC = () => {
   const { currentUser } = useAppStore();
@@ -26,6 +65,7 @@ export const App: React.FC = () => {
   return (
     <ThemeProvider>
       <BrowserRouter>
+      <Suspense fallback={<div className="p-8 text-xs text-slate-500">Loading workspace…</div>}>
       <Routes>
         <Route
           path="/"
@@ -166,6 +206,7 @@ export const App: React.FC = () => {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </BrowserRouter>
     </ThemeProvider>
   );

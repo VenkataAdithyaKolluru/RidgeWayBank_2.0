@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ridgeway-postgres
+    environment:
+      POSTGRES_DB: ridgeway_disputes
+      POSTGRES_USER: disputes_app
+      POSTGRES_PASSWORD: disputes_dev_password
+    ports:
+      - '5432:5432'
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U disputes_app -d ridgeway_disputes']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: ridgeway-redis
+    ports:
+      - '6379:6379'
+
+  backend:
+    image: node:20-alpine
+    container_name: ridgeway-backend
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: npm run start:server
+    ports:
+      - '8081:8081'
+    environment:
+      NODE_ENV: development
+      PORT: 8081
+      CORS_ORIGIN: http://localhost:5173
+      AGENT_EXECUTION_MODE: simulated
+      BANK_AI_PRIMARY_MODEL: gemini3.5-flash-lite
+      BANK_AI_FALLBACK_MODEL: gpt-4o-mini
+      BANK_AI_CRITIC_MODEL: gemini-2.5-pro-critic-gw
+      DATABASE_URL: postgresql://disputes_app:disputes_dev_password@postgres:5432/ridgeway_disputes
+      REDIS_URL: redis://redis:6379/0
+      CARD_PLATFORM_RATE_LIMIT_RPS: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  frontend:
+    image: node:20-alpine
+    container_name: ridgeway-frontend
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: npm run dev -- --host 0.0.0.0
+    ports:
+      - '5173:5173'
+    environment:
+      VITE_API_BASE_URL: http://localhost:8081
+    depends_on:
+      - backend

@@ -11,7 +11,7 @@ const server = http.createServer(async (req, res) => {
 
   res.setHeader('Access-Control-Allow-Origin', config.corsOrigin);
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-role, x-user-id');
 
   if (method === 'OPTIONS') {
     res.writeHead(204);
@@ -37,7 +37,13 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  const result = await handleApiRequest(method, url, body, config, store);
+  const roleHeader = typeof req.headers['x-role'] === 'string' ? req.headers['x-role'] : undefined;
+  const userIdHeader =
+    typeof req.headers['x-user-id'] === 'string' ? req.headers['x-user-id'] : undefined;
+  const result = await handleApiRequest(method, url, body, config, store, {
+    role: roleHeader as import('../src/domain/types.ts').Role | undefined,
+    userId: userIdHeader,
+  });
   res.writeHead(result.status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(result.body));
 });

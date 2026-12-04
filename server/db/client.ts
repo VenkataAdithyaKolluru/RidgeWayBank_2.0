@@ -1,5 +1,5 @@
 import { generateSeedData } from '../../src/data/seed.ts';
-import type { Dispute, NetworkRule } from '../../src/domain/types.ts';
+import type { CardNetwork, Dispute, NetworkRule } from '../../src/domain/types.ts';
 import type { ServerConfig } from '../config.ts';
 
 export interface DatabaseStatus {
@@ -13,7 +13,10 @@ export interface DisputeRepository {
   getStatus(): DatabaseStatus;
   listDisputes(): Dispute[];
   findDisputeById(id: string): Dispute | undefined;
+  createDispute(dispute: Dispute): Dispute;
+  updateDispute(dispute: Dispute): Dispute;
   listNetworkRules(): NetworkRule[];
+  listQueuedForBatch(network?: CardNetwork): Dispute[];
 }
 
 /**
@@ -23,6 +26,7 @@ export interface DisputeRepository {
  */
 export function createDatabaseClient(config: ServerConfig): DisputeRepository {
   const seed = generateSeedData();
+  const disputes = [...seed.disputes];
   const hasLiveDbUrl =
     config.databaseUrl.startsWith('postgres') && !config.databaseUrl.includes(':local@');
 
@@ -36,13 +40,27 @@ export function createDatabaseClient(config: ServerConfig): DisputeRepository {
       };
     },
     listDisputes(): Dispute[] {
-      return seed.disputes;
+      return disputes;
     },
     findDisputeById(id: string): Dispute | undefined {
-      return seed.disputes.find((d) => d.id === id);
+      return disputes.find((d) => d.id === id);
+    },
+    createDispute(dispute: Dispute): Dispute {
+      disputes.unshift(dispute);
+      return dispute;
+    },
+    updateDispute(updated: Dispute): Dispute {
+      const idx = disputes.findIndex((d) => d.id === updated.id);
+      if (idx >= 0) disputes[idx] = updated;
+      return updated;
     },
     listNetworkRules(): NetworkRule[] {
       return seed.rules;
+    },
+    listQueuedForBatch(network?: CardNetwork): Dispute[] {
+      return disputes.filter(
+        (d) => d.state === 'QUEUED_FOR_DAILY_BATCH' && (!network || d.network === network)
+      );
     },
   };
 }
